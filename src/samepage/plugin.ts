@@ -100,6 +100,14 @@ export class SamepageSession {
 		new Notice('Signed out of samepage');
 	}
 
+	/**
+	 * Whether scheduled syncs should wait: samepage refused us and only a
+	 * sign-in fixes that, so polling would just repeat the refusal.
+	 */
+	syncBlocked(): boolean {
+		return this.active() && this.auth.getStatus() === 'needs-sign-in';
+	}
+
 	private active(): boolean {
 		return isSamepageProfile(this.host.settings());
 	}
@@ -125,7 +133,10 @@ export class SamepageSession {
 	private onStatusChange(status: SamepageAuthStatus): void {
 		this.notifyListeners();
 		if (status === 'needs-sign-in' && this.active()) {
-			new Notice(actionFragment('samepage needs you to sign in again. ', 'Sign in', () => {
+			const text = this.auth.signInLapsed()
+				? 'samepage needs you to sign in again. '
+				: 'Sign in to samepage to start syncing. ';
+			new Notice(actionFragment(text, 'Sign in', () => {
 				void this.signIn();
 			}), 0);
 		}

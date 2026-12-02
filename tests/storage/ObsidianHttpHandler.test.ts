@@ -7,7 +7,7 @@
 
 import { requestUrl } from 'obsidian';
 import { HttpRequest } from '@smithy/protocol-http';
-import { ObsidianHttpHandler } from '../../src/storage/ObsidianHttpHandler';
+import { ObsidianHttpHandler, SignInRequiredError } from '../../src/storage/ObsidianHttpHandler';
 
 jest.mock('obsidian', () => ({
 	requestUrl: jest.fn(),
@@ -78,6 +78,27 @@ describe('ObsidianHttpHandler', () => {
 			const { response: r } = await new ObsidianHttpHandler({ auth }).handle(request());
 			expect(r.statusCode).toBe(401);
 			expect(mockedRequestUrl).toHaveBeenCalledTimes(1);
+		});
+
+		it('throws SignInRequiredError, unwrapped, when the authorizer says a sign-in is needed (B7)', async () => {
+			mockedRequestUrl.mockResolvedValue(response(401) as never);
+			const auth = {
+				authorize: jest.fn(async () => {}),
+				onUnauthorized: jest.fn().mockResolvedValue(false),
+				signInRequired: jest.fn().mockReturnValue('Sign in to samepage to sync'),
+			};
+			const handled = new ObsidianHttpHandler({ auth }).handle(request());
+			await expect(handled).rejects.toBeInstanceOf(SignInRequiredError);
+			await expect(handled).rejects.toThrow(/^Sign in to samepage to sync$/);
+			expect(auth.signInRequired).toHaveBeenCalledWith('https://sp.example/notebook/a.md');
+		});
+
+		it('does not ask about sign-in for a status other than 401', async () => {
+			mockedRequestUrl.mockResolvedValue(response(403) as never);
+			const auth = { authorize: jest.fn(async () => {}), onUnauthorized: jest.fn(), signInRequired: jest.fn() };
+			const { response: r } = await new ObsidianHttpHandler({ auth }).handle(request());
+			expect(r.statusCode).toBe(403);
+			expect(auth.signInRequired).not.toHaveBeenCalled();
 		});
 	});
 

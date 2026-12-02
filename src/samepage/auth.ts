@@ -140,6 +140,8 @@ export class SamepageAuth implements RequestAuthorizer {
 	private refreshing: Promise<boolean> | null = null;
 	/** The resource whose sign-in Access refused; other endpoints are unaffected. */
 	private needsSignInFor: string | null = null;
+	/** Whether `needsSignInFor` came from a lapsed sign-in (true) or a first request (false). */
+	private needsSignInLapsed = false;
 	/** The status last reported through `onStatusChange`. */
 	private reportedStatus: SamepageAuthStatus;
 	private readonly now: () => number;
@@ -186,9 +188,20 @@ export class SamepageAuth implements RequestAuthorizer {
 		if (!this.isOurs(url)) return false;
 		// A token Access just refused is useless even if it hasn't expired.
 		this.accessToken = null;
-		if (this.load()?.refreshToken && await this.refresh()) return true;
-		this.markNeedsSignIn(this.tryResource());
+		const hadSignIn = Boolean(this.load()?.refreshToken);
+		if (hadSignIn && await this.refresh()) return true;
+		this.markNeedsSignIn(this.tryResource(), hadSignIn);
 		return false;
+	}
+
+	/** After an unfixable 401 from our endpoint: the reason a request must wait for sign-in. */
+	signInRequired(url: string): string | null {
+		return this.isOurs(url) && this.getStatus() === 'needs-sign-in' ? 'Sign in to samepage to sync' : null;
+	}
+
+	/** Whether the current needs-sign-in follows a sign-in that lapsed, not a first run. */
+	signInLapsed(): boolean {
+		return this.needsSignInLapsed;
 	}
 
 	// ---------------------------------------------------------------------
@@ -475,9 +488,10 @@ export class SamepageAuth implements RequestAuthorizer {
 		this.deps.secrets.setSecret(SAMEPAGE_AUTH_SECRET_ID, JSON.stringify(state));
 	}
 
-	private markNeedsSignIn(resource: string | null): void {
+	private markNeedsSignIn(resource: string | null, hadSignIn = true): void {
 		if (!resource) return;
 		this.needsSignInFor = resource;
+		this.needsSignInLapsed = hadSignIn;
 		this.reportStatus();
 	}
 

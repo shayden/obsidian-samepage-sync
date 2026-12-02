@@ -23,6 +23,7 @@
 
 import { App } from 'obsidian';
 import { S3SyncBackupSettings, SyncPlanItem, SyncResult } from '../types';
+import { SignInRequiredError } from '../storage/ObsidianHttpHandler';
 import { S3Provider } from '../storage/S3Provider';
 import { SyncJournal } from './SyncJournal';
 import { SyncPathCodec } from './SyncPathCodec';
@@ -220,7 +221,8 @@ export class SyncEngine {
 				filesAdopted: 0,
 				filesForgotten: 0,
 				conflicts: [],
-				errors: [{ path: '', action: 'skip', message, recoverable: false }],
+				// A pending sign-in is not a safety refusal: the sign-in notice covers it (B7).
+				errors: [{ path: '', action: 'skip', message, recoverable: error instanceof SignInRequiredError }],
 			};
 		} finally {
 			this.isSyncing = false;

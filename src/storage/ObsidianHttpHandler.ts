@@ -49,6 +49,17 @@ export interface RequestAuthorizer {
     authorize(headers: Record<string, string>, url: string): Promise<void>;
     /** Called on a 401 from `url`; resolve `true` to resend once with fresh headers. */
     onUnauthorized(url: string): Promise<boolean>;
+    /**
+     * After a 401 that `onUnauthorized` could not fix: a message when the user
+     * must sign in, so the request fails with {@link SignInRequiredError}
+     * instead of handing the SDK a login page to parse as XML.
+     */
+    signInRequired?(url: string): string | null;
+}
+
+/** A request was refused until the user signs in. Not a sync failure to report as one. */
+export class SignInRequiredError extends Error {
+    override name = 'SignInRequiredError';
 }
 
 export class ObsidianHttpHandler {
@@ -149,6 +160,8 @@ export class ObsidianHttpHandler {
                 await this.auth.authorize(requestParams.headers, url);
                 obsidianResponse = await requestUrl(requestParams);
             }
+            const signInMessage = obsidianResponse.status === 401 ? this.auth?.signInRequired?.(url) : null;
+            if (signInMessage) throw new SignInRequiredError(signInMessage);
 
             console.debug(`[S3 HTTP] Response: ${obsidianResponse.status}`);
 
@@ -171,6 +184,7 @@ export class ObsidianHttpHandler {
 
             return { response };
         } catch (error) {
+            if (error instanceof SignInRequiredError) throw error;
             // Handle network errors with more detail
             console.error('[S3 HTTP] Request error:', error);
             const message = error instanceof Error ? error.message : String(error);

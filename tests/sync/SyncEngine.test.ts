@@ -30,6 +30,7 @@ jest.mock('../../src/sync/SyncExecutor', () => ({
 
 import { App } from 'obsidian';
 import { S3Provider } from '../../src/storage/S3Provider';
+import { SignInRequiredError } from '../../src/storage/ObsidianHttpHandler';
 import { ChangeTracker } from '../../src/sync/ChangeTracker';
 import { SyncEngine } from '../../src/sync/SyncEngine';
 import { SyncExecutor } from '../../src/sync/SyncExecutor';
@@ -362,6 +363,17 @@ describe('SyncEngine', () => {
 			expect(consoleErrorSpy).toHaveBeenCalledWith('[S3 Sync] Sync failed: planner exploded');
 
 			nowSpy.mockRestore();
+			consoleErrorSpy.mockRestore();
+		});
+
+		it('marks a pending sign-in as recoverable, so it raises no "Sync blocked" notice (B7)', async () => {
+			const context = createEngineContext();
+			const consoleErrorSpy = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+			context.planner.buildPlan.mockRejectedValueOnce(new SignInRequiredError('Sign in to samepage to sync'));
+
+			const result = await context.engine.sync();
+
+			expect(result.errors).toEqual([{ path: '', action: 'skip', message: 'Sign in to samepage to sync', recoverable: true }]);
 			consoleErrorSpy.mockRestore();
 		});
 

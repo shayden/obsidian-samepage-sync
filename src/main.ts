@@ -177,7 +177,8 @@ export default class S3SyncBackupPlugin extends Plugin {
 		this.syncScheduler = new SyncScheduler(this, this.syncEngine, this.settings);
 		this.changeTracker.setChangeListener(() => this.syncScheduler?.notifyLocalChange());
 		this.syncScheduler.setCallbacks({
-			canStart: () => !this.connectionSaveInProgress,
+			// While samepage waits for a sign-in, polling would only repeat the refusal (B7).
+			canStart: () => !this.connectionSaveInProgress && !this.samepage.syncBlocked(),
 			onSyncStart: () => {
 				this.statusBar?.updateSyncState({
 					status: 'syncing',
@@ -844,6 +845,10 @@ export default class S3SyncBackupPlugin extends Plugin {
 
 		if (this.syncEngine?.isInProgress()) {
 			new Notice('Sync already in progress...');
+			return;
+		}
+		if (this.samepage.syncBlocked()) {
+			new Notice('Sign in to samepage to sync: open the plugin settings and choose sign in.');
 			return;
 		}
 

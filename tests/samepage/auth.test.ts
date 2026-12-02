@@ -291,6 +291,24 @@ describe('SamepageAuth', () => {
 		expect(ctx.statuses).toEqual(['needs-sign-in']);
 	});
 
+	it('reports a first-run refusal as needing sign-in, not a lapsed one (B7)', async () => {
+		const ctx = setup();
+		expect(ctx.auth.signInRequired(OBJECT_URL)).toBeNull();
+		await ctx.auth.onUnauthorized(OBJECT_URL);
+		expect(ctx.auth.signInRequired(OBJECT_URL)).toBe('Sign in to samepage to sync');
+		expect(ctx.auth.signInRequired('https://other.example/x')).toBeNull();
+		expect(ctx.auth.signInLapsed()).toBe(false);
+	});
+
+	it('reports a refused refresh as a lapsed sign-in (B7)', async () => {
+		const ctx = setup();
+		await signIn(ctx);
+		ctx.access.state.refreshStatus = 400;
+		await ctx.auth.onUnauthorized(OBJECT_URL);
+		expect(ctx.auth.getStatus()).toBe('needs-sign-in');
+		expect(ctx.auth.signInLapsed()).toBe(true);
+	});
+
 	it('discards stored state that belongs to another endpoint', async () => {
 		const ctx = setup();
 		ctx.secrets.setSecret(SAMEPAGE_AUTH_SECRET_ID, JSON.stringify({ resource: 'https://old.example', clientId: 'x', refreshToken: 'r' }));
