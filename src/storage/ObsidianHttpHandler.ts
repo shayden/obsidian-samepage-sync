@@ -37,8 +37,23 @@ import { HttpHandlerOptions } from '@smithy/types';
  * the Smithy interface (`updateHttpClientConfig`, `httpHandlerConfigs`,
  * `destroy`) are stubs required by the interface contract.
  */
+/**
+ * Replaces request signing for an endpoint that authenticates another way
+ * (samepage: a Cloudflare Access bearer token instead of SigV4).
+ */
+export interface RequestAuthorizer {
+    /**
+     * Rewrite the outgoing headers in place (drop SigV4, add the token).
+     * `url` is the destination: a token must only go to the origin it was issued for.
+     */
+    authorize(headers: Record<string, string>, url: string): Promise<void>;
+    /** Called on a 401 from `url`; resolve `true` to resend once with fresh headers. */
+    onUnauthorized(url: string): Promise<boolean>;
+}
+
 export class ObsidianHttpHandler {
     private requestTimeout: number;
+    private auth: RequestAuthorizer | undefined;
 
     /**
      * Create a new handler instance.
@@ -50,8 +65,9 @@ export class ObsidianHttpHandler {
      *   awareness; Obsidian's `requestUrl` does not accept a timeout
      *   parameter and enforces its own internal timeout.
      */
-    constructor(options?: { requestTimeout?: number }) {
+    constructor(options?: { requestTimeout?: number; auth?: RequestAuthorizer }) {
         this.requestTimeout = options?.requestTimeout ?? 30000;
+        this.auth = options?.auth;
     }
 
     /**
@@ -100,7 +116,7 @@ export class ObsidianHttpHandler {
         const requestParams: RequestUrlParam = {
             url,
             method: request.method,
-            headers,
+            headers: { ...headers },
             // `throw: false` instructs Obsidian NOT to throw on HTTP error
             // status codes (4xx/5xx). We return them as normal responses so
             // the AWS SDK's own error parser can inspect the status and body
@@ -126,7 +142,13 @@ export class ObsidianHttpHandler {
         try {
             console.debug(`[S3 HTTP] ${request.method} ${url}`);
 
-            const obsidianResponse = await requestUrl(requestParams);
+            if (this.auth) await this.auth.authorize(requestParams.headers!, url);
+            let obsidianResponse = await requestUrl(requestParams);
+            if (obsidianResponse.status === 401 && this.auth && await this.auth.onUnauthorized(url)) {
+                requestParams.headers = { ...headers };
+                await this.auth.authorize(requestParams.headers, url);
+                obsidianResponse = await requestUrl(requestParams);
+            }
 
             console.debug(`[S3 HTTP] Response: ${obsidianResponse.status}`);
 

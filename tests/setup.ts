@@ -16,6 +16,8 @@ Object.defineProperty(global, 'crypto', {
     value: {
         getRandomValues: (arr: Uint8Array) => crypto.randomFillSync(arr),
         randomUUID: () => crypto.randomUUID(),
+        // Web Crypto (PKCE S256 in src/samepage/auth.ts).
+        subtle: crypto.webcrypto.subtle,
     },
 });
 

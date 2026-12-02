@@ -58,6 +58,10 @@ export class Plugin {
     registerInterval(_id: number): number {
         return _id;
     }
+
+    registerObsidianProtocolHandler(_action: string, _handler: (params: Record<string, string>) => unknown): void {
+        // Mock protocol handler registration
+    }
 }
 
 export class App {

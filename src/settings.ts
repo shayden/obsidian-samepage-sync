@@ -128,6 +128,10 @@ export class S3SyncBackupSettingTab extends PluginSettingTab {
 	constructor(app: App, plugin: S3SyncBackupPlugin) {
 		super(app, plugin);
 		this.plugin = plugin;
+		// Sign-in finishes in the browser; re-render the Account row when it lands.
+		plugin.samepage.onChange(() => {
+			if (this.containerEl.isShown()) this.refreshSettings();
+		});
 	}
 
 	/** Obsidian 1.13+ calls this to render settings and index the rows for search. */
@@ -267,6 +271,7 @@ export class S3SyncBackupSettingTab extends PluginSettingTab {
 		}
 
 		const samepage = isSamepageProfile(this.connection);
+		if (samepage) this.addSamepageAccount(section);
 		if (!samepage) section.add('Region', this.getRegionDescription(), (setting) => {
 			setting.addText((text) => {
 				regionInput = text.setDisabled(this.savingConnection)
@@ -334,6 +339,37 @@ export class S3SyncBackupSettingTab extends PluginSettingTab {
 				});
 				updateButtons();
 			});
+		});
+	}
+
+	/** samepage profile: Cloudflare Access sign-in status and actions. */
+	private addSamepageAccount(section: SettingsSection): void {
+		const session = this.plugin.samepage;
+		if (!isSamepageProfile(this.plugin.settings) || this.connectionDraft) {
+			section.add('Account', 'Save the connection, then sign in to samepage.', () => {});
+			return;
+		}
+		const status = session.auth.getStatus();
+		const account = session.auth.getAccount();
+		const desc = status === 'signed-in'
+			? `Signed in${account ? ` as ${account}` : ''}. The sign-in renews itself while you use it.`
+			: status === 'needs-sign-in'
+				? 'Your samepage sign-in expired. Sign in again to resume syncing.'
+				: 'Sign in through Cloudflare Access. A local samepage dev server needs no sign-in.';
+		section.add('Account', desc, (setting) => {
+			const url = session.getSignInUrl();
+			if (url) {
+				setting.descEl.createDiv().createEl('a', { text: 'Open the sign-in page', href: url });
+			}
+			setting.addButton((button) => button
+				.setButtonText(status === 'signed-in' ? 'Sign in again' : 'Sign in')
+				.setCta()
+				.onClick(() => { void session.signIn(); }));
+			if (status !== 'signed-out') {
+				setting.addButton((button) => button
+					.setButtonText('Sign out')
+					.onClick(() => { void session.signOut(); }));
+			}
 		});
 	}
 

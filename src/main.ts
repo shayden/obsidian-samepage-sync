@@ -10,6 +10,7 @@
 import { Notice, Plugin } from 'obsidian';
 import { S3SyncBackupSettings, DEFAULT_SETTINGS, type S3ConnectionSettings } from './types';
 import { isSamepageProfile, pinSamepageProfile, SAMEPAGE_DEFAULT_ENDPOINT, samepagePins } from './samepage/profile';
+import { SamepageSession } from './samepage/plugin';
 import { S3SyncBackupSettingTab } from './settings';
 import { StatusBar } from './statusbar';
 import { S3Provider } from './storage/S3Provider';
@@ -44,6 +45,8 @@ export default class S3SyncBackupPlugin extends Plugin {
 
 	/** S3 provider instance */
 	private s3Provider: S3Provider | null = null;
+	/** samepage profile sign-in (Access managed OAuth); idle for other providers. */
+	samepage!: SamepageSession;
 
 	/** Status bar component */
 	private statusBar: StatusBar | null = null;
@@ -112,10 +115,18 @@ export default class S3SyncBackupPlugin extends Plugin {
 		// S3 provider must be created first — all subsystems (sync engine, backup snapshot
 		// creator, etc.) accept it as a constructor argument. Creating it here once ensures
 		// a single authenticated client is reused across the entire plugin lifecycle.
+		this.samepage = new SamepageSession({
+			plugin: this,
+			secrets: this.app.secretStorage,
+			settings: () => this.settings,
+			syncNow: () => this.triggerManualSync(),
+		});
+
 		this.s3Provider = new S3Provider(
 			this.settings,
 			undefined,
 			() => this.secrets.getCredentials(this.settings),
+			this.samepage.auth,
 		);
 
 		// Status bar
@@ -261,6 +272,7 @@ export default class S3SyncBackupPlugin extends Plugin {
 
 		// Commands
 		this.registerCommands();
+		this.samepage.install();
 
 		// Track changes immediately; defer the schedulers until startup preflight.
 		this.startSyncServices();
@@ -354,7 +366,7 @@ export default class S3SyncBackupPlugin extends Plugin {
 	}
 
 	private createConnectionProvider(settings: S3SyncBackupSettings): S3Provider {
-		return new S3Provider(settings, undefined, () => this.secrets.getCredentials(settings));
+		return new S3Provider(settings, undefined, () => this.secrets.getCredentials(settings), this.samepage.auth);
 	}
 
 	/** Serialize settings and backup metadata writes to the shared Obsidian data file. */

@@ -25,6 +25,7 @@
  *   null-checks instead of try/catch for the expected-missing case.
  */
 
+import type { RequestAuthorizer } from './ObsidianHttpHandler';
 import {
     S3Client,
     ListObjectsV2Command,
@@ -93,6 +94,7 @@ export class S3Provider {
         settings: S3SyncBackupSettings,
         client?: S3Client,
         private readonly resolveCredentials: CredentialsResolver = () => ({ accessKeyId: '', secretAccessKey: '' }),
+        private readonly auth?: RequestAuthorizer,
     ) {
         this.settings = settings;
         this.client = client ?? null;
@@ -128,7 +130,7 @@ export class S3Provider {
 
         this.destroy();
         this.clientCredentials = { ...current };
-        this.client = new S3Client(buildS3ClientConfig(this.settings, this.clientCredentials));
+        this.client = new S3Client(buildS3ClientConfig(this.settings, this.clientCredentials, this.auth));
         return this.client;
     }
 

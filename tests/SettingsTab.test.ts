@@ -81,6 +81,7 @@ function createTab() {
 			setPassphrase: jest.fn((value: string) => { savedPassphrase = value; }),
 		},
 		getEncryptionCoordinator: jest.fn(),
+		samepage: { onChange: jest.fn(), auth: { getStatus: () => 'signed-out', getAccount: () => undefined }, getSignInUrl: () => null },
 	};
 	const tab = new S3SyncBackupSettingTab(new App(), plugin as unknown as S3SyncBackupPlugin);
 	const update = jest.fn();

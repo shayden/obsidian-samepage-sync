@@ -22,7 +22,7 @@
 import { S3ClientConfig } from '@aws-sdk/client-s3';
 import type { S3Credentials } from '../utils/secrets';
 import { S3ProviderType, S3SyncBackupSettings, S3_PROVIDER_NAMES } from '../types';
-import { ObsidianHttpHandler } from './ObsidianHttpHandler';
+import { ObsidianHttpHandler, type RequestAuthorizer } from './ObsidianHttpHandler';
 import { SAMEPAGE_BUCKET, SAMEPAGE_DEFAULT_ENDPOINT } from '../samepage/profile';
 
 // Provider endpoints are determined dynamically based on settings
@@ -171,6 +171,7 @@ export function providerSupportsConditionalWrites(provider: S3ProviderType): boo
 export function buildS3ClientConfig(
     settings: S3SyncBackupSettings,
     credentials: S3Credentials,
+    auth?: RequestAuthorizer,
 ): S3ClientConfig {
     const endpoint = getEndpointForProvider(settings);
 
@@ -208,6 +209,8 @@ export function buildS3ClientConfig(
         // is not subject to browser CORS policy.
         requestHandler: new ObsidianHttpHandler({
             requestTimeout: 30000,
+            // Only the samepage profile replaces SigV4 (with its Access bearer token).
+            auth: settings.provider === 'samepage' ? auth : undefined,
         }),
     };
 

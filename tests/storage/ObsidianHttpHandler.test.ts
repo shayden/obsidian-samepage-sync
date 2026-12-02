@@ -34,6 +34,53 @@ describe('ObsidianHttpHandler', () => {
 		jest.clearAllMocks();
 	});
 
+	describe('request authorizer (samepage bearer)', () => {
+		function response(status: number) {
+			const payload = new TextEncoder().encode('');
+			return { status, headers: {}, arrayBuffer: payload.buffer, json: null, text: '' };
+		}
+		const request = () => new HttpRequest({
+			protocol: 'https:', hostname: 'sp.example', method: 'PUT', path: '/notebook/a.md',
+			headers: { authorization: 'AWS4-HMAC-SHA256 x', 'x-amz-date': 'd' }, body: 'hi',
+		});
+
+		it('rewrites headers through the authorizer and passes the destination URL', async () => {
+			mockedRequestUrl.mockResolvedValue(response(200) as never);
+			const auth = {
+				authorize: jest.fn(async (h: Record<string, string>) => { h.authorization = 'Bearer t1'; }),
+				onUnauthorized: jest.fn(),
+			};
+			await new ObsidianHttpHandler({ auth }).handle(request());
+			expect(auth.authorize).toHaveBeenCalledWith(expect.any(Object), 'https://sp.example/notebook/a.md');
+			expect(mockedRequestUrl.mock.calls[0]![0]).toMatchObject({ headers: { authorization: 'Bearer t1' } });
+			expect(auth.onUnauthorized).not.toHaveBeenCalled();
+		});
+
+		it('resends once after a 401 when the authorizer refreshed, starting from the original headers', async () => {
+			mockedRequestUrl.mockResolvedValueOnce(response(401) as never).mockResolvedValueOnce(response(200) as never);
+			let n = 0;
+			const auth = {
+				authorize: jest.fn(async (h: Record<string, string>) => {
+					expect(h['x-amz-date']).toBe('d');
+					h.authorization = `Bearer t${++n}`;
+				}),
+				onUnauthorized: jest.fn().mockResolvedValue(true),
+			};
+			const { response: r } = await new ObsidianHttpHandler({ auth }).handle(request());
+			expect(r.statusCode).toBe(200);
+			expect(mockedRequestUrl).toHaveBeenCalledTimes(2);
+			expect(mockedRequestUrl.mock.calls[1]![0]).toMatchObject({ headers: { authorization: 'Bearer t2' }, body: 'hi' });
+		});
+
+		it('returns the 401 when the authorizer cannot recover', async () => {
+			mockedRequestUrl.mockResolvedValue(response(401) as never);
+			const auth = { authorize: jest.fn(async () => {}), onUnauthorized: jest.fn().mockResolvedValue(false) };
+			const { response: r } = await new ObsidianHttpHandler({ auth }).handle(request());
+			expect(r.statusCode).toBe(401);
+			expect(mockedRequestUrl).toHaveBeenCalledTimes(1);
+		});
+	});
+
 	/** Verifies the core response body format contract with the AWS SDK. */
 	describe('response body format', () => {
 		it('returns ReadableStream bodies for successful responses when available', async () => {
