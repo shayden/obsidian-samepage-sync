@@ -11,12 +11,24 @@
 
 import type { S3SyncBackupSettings } from '../types';
 import type { S3Credentials } from '../utils/secrets';
+import { isSafeVaultPath } from '../utils/paths';
 
 /** Production S3 hostname (its own Cloudflare Access app with managed OAuth). */
 export const SAMEPAGE_DEFAULT_ENDPOINT = 'https://samepage-s3.pagefault.page';
 
 /** The facade's only bucket. */
 export const SAMEPAGE_BUCKET = 'notebook';
+
+/**
+ * What this fork changes in upstream's `DEFAULT_SETTINGS` for a fresh
+ * install (no `data.json`, or an empty one): it exists to sync with samepage,
+ * so it starts there, polling every 15 s on top of syncing after edits.
+ * Existing settings are never touched.
+ */
+export const FORK_DEFAULTS: Readonly<Partial<S3SyncBackupSettings>> = {
+	provider: 'samepage',
+	syncIntervalMinutes: 0.25,
+};
 
 /**
  * Placeholder credentials. The SDK refuses to build a client without some,
@@ -48,13 +60,21 @@ export function isSamepageProfile(settings: Pick<S3SyncBackupSettings, 'provider
  */
 export function pinSamepageProfile(settings: S3SyncBackupSettings): boolean {
 	let changed = false;
-	for (const [key, value] of Object.entries(samepagePins(settings)) as [keyof S3SyncBackupSettings, unknown][]) {
-		if (settings[key] !== value) {
-			(settings as unknown as Record<string, unknown>)[key] = value;
+	const pins = samepagePins(settings);
+	for (const key of Object.keys(pins) as (keyof S3SyncBackupSettings)[]) {
+		if (settings[key] !== pins[key]) {
+			setSetting(settings, key, pins[key]);
 			changed = true;
 		}
 	}
 	return changed;
+}
+
+/** Type-checked single-field write, for loops over setting keys. */
+function setSetting<K extends keyof S3SyncBackupSettings>(
+	settings: S3SyncBackupSettings, key: K, value: S3SyncBackupSettings[K],
+): void {
+	settings[key] = value;
 }
 
 /**
@@ -93,17 +113,13 @@ function extension(path: string): string {
  *   the plugin would delete it remotely. samepage keeps it server-side.
  */
 export function samepageAcceptsPath(path: string): boolean {
-	if (!path || path.endsWith('/')) return false;
+	// The shared shape rules (empty, absolute, control characters, backslashes,
+	// empty or dot segments, so also folder markers) come from the vault check.
+	if (!isSafeVaultPath(path)) return false;
 	if (new TextEncoder().encode(path).length > MAX_PATH_BYTES) return false;
-	// Control characters and backslashes are invalid notebook paths.
-	// eslint-disable-next-line no-control-regex -- matching control characters is the point
-	if (/[\u0000-\u001f\u007f\\]/.test(path)) return false;
 	const segments = path.split('/');
 	if (segments.length > MAX_PATH_DEPTH) return false;
-	for (const segment of segments) {
-		if (!segment.trim() || segment === '.' || segment === '..') return false;
-	}
-	if (segments.some((segment) => segment.startsWith('.'))) return false;
+	if (segments.some((segment) => !segment.trim() || segment.startsWith('.'))) return false;
 	const ext = extension(path);
 	return ext === 'md' || ext === 'json' || RASTER_EXTENSIONS.has(ext);
 }

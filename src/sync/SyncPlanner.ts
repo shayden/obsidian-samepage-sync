@@ -183,6 +183,9 @@ export class SyncPlanner {
 		return this.sortPlan(plan);
 	}
 
+	/** samepage profile: local paths over the facade's size cap (see {@link discoverState}). */
+	private oversizePaths = new Set<string>();
+
 	/**
 	 * Aggregates all observable state into a map of {@link PathContext} objects, one per unique path.
 	 *
@@ -201,9 +204,6 @@ export class SyncPlanner {
 	 *
 	 * @returns A map from vault-relative path to its fully populated {@link PathContext}.
 	 */
-	/** samepage profile: local paths over the facade's size cap (see {@link discoverState}). */
-	private oversizePaths = new Set<string>();
-
 	private async discoverState(): Promise<Map<string, PathContext>> {
 		const contexts = new Map<string, PathContext>();
 		const conflictOriginalPaths = new Set<string>();

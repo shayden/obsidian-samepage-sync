@@ -467,3 +467,58 @@ describe('Plugin backup retention', () => {
 		}
 	});
 });
+
+/** C10: a fresh install gets the fork's samepage defaults; saved settings stay. */
+describe('Fresh-install defaults', () => {
+	afterEach(() => jest.restoreAllMocks());
+
+	async function loadSettingsFrom(data: unknown) {
+		const app = { secretStorage: { getSecret: () => null, setSecret: jest.fn() } };
+		const plugin = new S3SyncBackupPlugin(app as unknown as App, {} as PluginManifest);
+		Object.defineProperty(plugin, 'app', { value: app });
+		jest.spyOn(plugin, 'loadData').mockResolvedValue(data);
+		const save = jest.spyOn(plugin, 'saveData').mockResolvedValue(undefined);
+		await plugin.loadSettings();
+		return { settings: plugin.settings, save };
+	}
+
+	it.each([['no data.json', null], ['an empty data.json', {}]])('starts %s on samepage', async (_label, data) => {
+		const { settings, save } = await loadSettingsFrom(data);
+		expect(settings).toMatchObject({ provider: 'samepage', syncIntervalMinutes: 0.25, bucket: 'notebook' });
+		expect(save).toHaveBeenCalledWith(expect.objectContaining({ provider: 'samepage' }));
+	});
+
+	it('leaves an existing custom-provider setup alone', async () => {
+		const saved = { provider: 'minio', endpoint: 'https://minio.example', bucket: 'vault', syncIntervalMinutes: 5 };
+		const { settings, save } = await loadSettingsFrom(saved);
+		expect(settings).toMatchObject(saved);
+		expect(save).not.toHaveBeenCalled();
+	});
+});
+
+/** Manual sync runs from fire-and-forget callers, so it must not reject. */
+describe('Manual sync failures', () => {
+	afterEach(() => jest.restoreAllMocks());
+
+	it('reports a failed preflight instead of rejecting, and allows the next run', async () => {
+		jest.spyOn(BackupScheduler.prototype, 'start').mockResolvedValue(undefined);
+		const refresh = jest.spyOn(EncryptionCoordinator.prototype, 'refreshRemoteMode').mockResolvedValue(undefined);
+		const error = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+		const { plugin, layoutReady } = await loadPlugin(false, { syncOnStartup: false, backupEnabled: false });
+		try {
+			layoutReady();
+			await new Promise<void>(resolve => setImmediate(resolve));
+			refresh.mockRejectedValueOnce(new Error('offline'));
+			await expect(plugin.triggerManualSync()).resolves.toBeUndefined();
+			expect(Notice).toHaveBeenCalledWith('Sync failed: offline');
+			expect(error).toHaveBeenCalled();
+
+			jest.mocked(Notice).mockClear();
+			const sync = jest.spyOn(SyncScheduler.prototype, 'triggerSync').mockResolvedValue(null);
+			await plugin.triggerManualSync();
+			expect(sync).toHaveBeenCalledTimes(1);
+		} finally {
+			plugin.onunload();
+		}
+	});
+});

@@ -57,6 +57,8 @@ function mockSetting() {
 	return { setting, control };
 }
 
+const unsubscribeSamepage = jest.fn();
+
 function createTab() {
 	const settings = {
 		...DEFAULT_SETTINGS,
@@ -81,7 +83,8 @@ function createTab() {
 			setPassphrase: jest.fn((value: string) => { savedPassphrase = value; }),
 		},
 		getEncryptionCoordinator: jest.fn(),
-		samepage: { onChange: jest.fn(), auth: { getStatus: () => 'signed-out', getAccount: () => undefined }, getSignInUrl: () => null },
+		register: jest.fn(),
+		samepage: { onChange: jest.fn(() => unsubscribeSamepage), auth: { getStatus: () => 'signed-out', getAccount: () => undefined }, getSignInUrl: () => null },
 	};
 	const tab = new S3SyncBackupSettingTab(new App(), plugin as unknown as S3SyncBackupPlugin);
 	const update = jest.fn();
@@ -108,6 +111,12 @@ describe('S3 Sync + Backup settings', () => {
 		jest.clearAllMocks();
 		jest.mocked(Setting).mockImplementation(() => mockSetting().setting as unknown as Setting);
 		jest.mocked(SecretComponent).mockImplementation(() => mockSetting().control as unknown as SecretComponent);
+	});
+
+	it('hands its samepage sign-in listener to the plugin to remove on unload', () => {
+		const { plugin } = createTab();
+		expect(plugin.samepage.onChange).toHaveBeenCalledTimes(1);
+		expect(plugin.register).toHaveBeenCalledWith(unsubscribeSamepage);
 	});
 
 	it('indexes only available rows and leaves credentials and persisted settings alone', () => {

@@ -9,7 +9,7 @@
 
 import { Notice, Plugin } from 'obsidian';
 import { S3SyncBackupSettings, DEFAULT_SETTINGS, type S3ConnectionSettings } from './types';
-import { isSamepageProfile, pinSamepageProfile, SAMEPAGE_DEFAULT_ENDPOINT, samepagePins } from './samepage/profile';
+import { FORK_DEFAULTS, isSamepageProfile, pinSamepageProfile, SAMEPAGE_DEFAULT_ENDPOINT, samepagePins } from './samepage/profile';
 import { SamepageSession } from './samepage/plugin';
 import { S3SyncBackupSettingTab } from './settings';
 import { StatusBar } from './statusbar';
@@ -112,9 +112,6 @@ export default class S3SyncBackupPlugin extends Plugin {
 
 		this.deviceId = getOrCreateDeviceId(this.app);
 
-		// S3 provider must be created first — all subsystems (sync engine, backup snapshot
-		// creator, etc.) accept it as a constructor argument. Creating it here once ensures
-		// a single authenticated client is reused across the entire plugin lifecycle.
 		this.samepage = new SamepageSession({
 			plugin: this,
 			secrets: this.app.secretStorage,
@@ -122,6 +119,9 @@ export default class S3SyncBackupPlugin extends Plugin {
 			syncNow: () => this.triggerManualSync(),
 		});
 
+		// S3 provider must be created first — all subsystems (sync engine, backup snapshot
+		// creator, etc.) accept it as a constructor argument. Creating it here once ensures
+		// a single authenticated client is reused across the entire plugin lifecycle.
 		this.s3Provider = new S3Provider(
 			this.settings,
 			undefined,
@@ -319,9 +319,9 @@ export default class S3SyncBackupPlugin extends Plugin {
 	async loadSettings(): Promise<void> {
 		this.secrets = new SecretVault(this.app.secretStorage);
 		const saved = await this.loadData() as Partial<S3SyncBackupSettings> | null;
-		// This fork exists to sync with samepage, so a fresh install starts there,
-		// polling every 15 s (on top of syncing after edits).
-		this.settings = Object.assign({}, DEFAULT_SETTINGS, saved ?? { provider: 'samepage', syncIntervalMinutes: 0.25 });
+		// No data.json, or an empty one (`{}`), is a fresh install.
+		const fresh = !saved || Object.keys(saved).length === 0;
+		this.settings = Object.assign({}, DEFAULT_SETTINGS, fresh ? FORK_DEFAULTS : saved);
 		const pinned = pinSamepageProfile(this.settings);
 
 		try {
@@ -805,6 +805,10 @@ export default class S3SyncBackupPlugin extends Plugin {
 		this.manualSyncRunning = true;
 		try {
 			await this.runManualSync();
+		} catch (error) {
+			// Callers (ribbon, commands, sign-in) fire and forget: report here.
+			console.error('[S3 Sync] Manual sync failed:', error);
+			new Notice(`Sync failed: ${error instanceof Error ? error.message : 'unknown error'}`);
 		} finally {
 			this.manualSyncRunning = false;
 		}

@@ -131,16 +131,54 @@ describe('SyncScheduler', () => {
 		it('waits out a running sync instead of dropping the edit', async () => {
 			const { scheduler, syncEngineMocks } = createSchedulerContext({ syncIntervalMinutes: 30 });
 			scheduler.start();
-			syncEngineMocks.isInProgress.mockReturnValue(true);
+			let finish!: (result: SyncResult) => void;
+			let running = false;
+			syncEngineMocks.isInProgress.mockImplementation(() => running);
+			syncEngineMocks.sync.mockImplementationOnce(() => {
+				running = true;
+				return new Promise<SyncResult>((resolve) => { finish = resolve; });
+			});
+			const manual = scheduler.triggerSync('manual');
+			expect(syncEngineMocks.sync).toHaveBeenCalledTimes(1);
 
 			scheduler.notifyLocalChange();
 			jest.advanceTimersByTime(SYNC_ON_CHANGE_DEBOUNCE_MS);
-			expect(syncEngineMocks.sync).not.toHaveBeenCalled();
+			expect(scheduler.hasPendingChange()).toBe(true);
+			// No polling while the sync runs: the held edit sets no timer.
+			expect(jest.getTimerCount()).toBe(1); // the periodic interval only
+			jest.advanceTimersByTime(SYNC_ON_CHANGE_DEBOUNCE_MS * 5);
+			expect(syncEngineMocks.sync).toHaveBeenCalledTimes(1);
 
-			syncEngineMocks.isInProgress.mockReturnValue(false);
+			running = false;
+			finish(createSyncResult());
+			await manual;
 			jest.advanceTimersByTime(SYNC_ON_CHANGE_DEBOUNCE_MS);
 			await Promise.resolve();
-			expect(syncEngineMocks.sync).toHaveBeenCalledTimes(1);
+			expect(syncEngineMocks.sync).toHaveBeenCalledTimes(2);
+
+			jest.advanceTimersByTime(SYNC_ON_CHANGE_DEBOUNCE_MS * 5);
+			await Promise.resolve();
+			expect(syncEngineMocks.sync).toHaveBeenCalledTimes(2);
+			expect(scheduler.hasPendingChange()).toBe(false);
+		});
+
+		it('drops a held edit on stop', async () => {
+			const { scheduler, syncEngineMocks } = createSchedulerContext({ syncIntervalMinutes: 30 });
+			scheduler.start();
+			let finish!: (result: SyncResult) => void;
+			syncEngineMocks.sync.mockImplementationOnce(() => new Promise<SyncResult>((resolve) => { finish = resolve; }));
+			const run = scheduler.triggerSync('scheduled');
+			syncEngineMocks.isInProgress.mockReturnValue(true);
+			scheduler.notifyLocalChange();
+			jest.advanceTimersByTime(SYNC_ON_CHANGE_DEBOUNCE_MS);
+			scheduler.stop();
+			expect(scheduler.hasPendingChange()).toBe(false);
+
+			syncEngineMocks.isInProgress.mockReturnValue(false);
+			finish(createSyncResult());
+			await run;
+			jest.advanceTimersByTime(SYNC_ON_CHANGE_DEBOUNCE_MS);
+			expect(jest.getTimerCount()).toBe(0);
 		});
 
 		it('does nothing when stopped, paused, or turned off', () => {

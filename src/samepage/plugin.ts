@@ -115,7 +115,12 @@ export class SamepageSession {
 		this.signInUrl = null;
 		this.notifyListeners();
 		new Notice('Signed in to samepage');
-		await this.host.syncNow();
+		try {
+			await this.host.syncNow();
+		} catch (error) {
+			// Runs from the protocol handler, where nothing awaits it.
+			console.error('[S3 Sync] Sync after samepage sign-in failed:', error);
+		}
 	}
 
 	private onStatusChange(status: SamepageAuthStatus): void {

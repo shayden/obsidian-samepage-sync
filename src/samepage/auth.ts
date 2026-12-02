@@ -415,15 +415,17 @@ export class SamepageAuth implements RequestAuthorizer {
 			url: `${resource}/.well-known/oauth-authorization-server`,
 			throw: false,
 		});
-		const body = response.json;
-		if (response.status !== 200 || !isRecord(body) ||
-			!str(body.authorization_endpoint) || !str(body.token_endpoint) || !str(body.registration_endpoint)) {
+		const body = isRecord(response.json) ? response.json : {};
+		const authorization_endpoint = str(body.authorization_endpoint);
+		const token_endpoint = str(body.token_endpoint);
+		const registration_endpoint = str(body.registration_endpoint);
+		if (response.status !== 200 || !authorization_endpoint || !token_endpoint || !registration_endpoint) {
 			throw new Error(`samepage sign-in isn't available at ${resource} (HTTP ${response.status})`);
 		}
 		const value: ServerMetadata = {
-			authorization_endpoint: body.authorization_endpoint as string,
-			token_endpoint: body.token_endpoint as string,
-			registration_endpoint: body.registration_endpoint as string,
+			authorization_endpoint,
+			token_endpoint,
+			registration_endpoint,
 			revocation_endpoint: str(body.revocation_endpoint),
 		};
 		for (const url of Object.values(value) as (string | undefined)[]) {

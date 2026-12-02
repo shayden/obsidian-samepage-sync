@@ -59,6 +59,10 @@ export class Plugin {
         return _id;
     }
 
+    register(_cleanup: () => unknown): void {
+        // Mock: Component runs these on unload
+    }
+
     registerObsidianProtocolHandler(_action: string, _handler: (params: Record<string, string>) => unknown): void {
         // Mock protocol handler registration
     }

@@ -19,7 +19,7 @@ import {
 	type S3ConnectionSettings,
 	S3_PROVIDER_NAMES,
 	SyncIntervalMinutes,
-	MIN_PAID_SYNC_INTERVAL_MINUTES,
+	MIN_THIRD_PARTY_SYNC_INTERVAL_MINUTES,
 	BackupInterval,
 	BACKUP_INTERVAL_NAMES,
 	RetentionMode,
@@ -131,9 +131,10 @@ export class S3SyncBackupSettingTab extends PluginSettingTab {
 		super(app, plugin);
 		this.plugin = plugin;
 		// Sign-in finishes in the browser; re-render the Account row when it lands.
-		plugin.samepage.onChange(() => {
+		// The tab lives as long as the plugin, so the plugin's unload unsubscribes.
+		plugin.register(plugin.samepage.onChange(() => {
 			if (this.containerEl.isShown()) this.refreshSettings();
-		});
+		}));
 	}
 
 	/** Obsidian 1.13+ calls this to render settings and index the rows for search. */
@@ -898,7 +899,7 @@ export class S3SyncBackupSettingTab extends PluginSettingTab {
 						setting.addDropdown((dropdown) => {
 							// Numeric keys enumerate out of order ("0.25" after the integers), so sort.
 							const options = (Object.keys(SYNC_INTERVAL_NAMES).map(Number) as SyncIntervalMinutes[])
-								.filter((minutes) => samepage || minutes >= MIN_PAID_SYNC_INTERVAL_MINUTES)
+								.filter((minutes) => samepage || minutes >= MIN_THIRD_PARTY_SYNC_INTERVAL_MINUTES)
 								.sort((a, b) => a - b);
 							for (const minutes of options) {
 								dropdown.addOption(String(minutes), SYNC_INTERVAL_NAMES[minutes]);

@@ -54,6 +54,8 @@ export default tseslint.config(
 			"obsidianmd/ui/sentence-case": ["warn", {
 				brands: ["MinIO"],
 			}],
+			// Imports stay at the top: a stray mid-file import hides a module's real dependencies.
+			"import/first": "error",
 		},
 	},
 );

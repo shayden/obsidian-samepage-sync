@@ -5,6 +5,7 @@ import {
 } from '../../src/samepage/profile';
 import { buildS3ClientConfig, getEndpointForProvider, validateConnectionSettings } from '../../src/storage/S3Config';
 import { SecretVault } from '../../src/utils/secrets';
+import { isSafeVaultPath } from '../../src/utils/paths';
 
 function settings(overrides: Partial<S3SyncBackupSettings> = {}): S3SyncBackupSettings {
 	return { ...DEFAULT_SETTINGS, ...overrides };
@@ -54,6 +55,21 @@ describe('samepage profile', () => {
 			'.hidden.md', 'a//b.md', 'a/ /b.md', 'a/../b.md', `back${String.fromCharCode(92)}slash.md`, `tab${String.fromCharCode(9)}here.md`,
 			`${'a/'.repeat(16)}x.md`, `${'x'.repeat(1025)}.md`,
 		])('refuses %j', (path) => expect(samepageAcceptsPath(path)).toBe(false));
+
+		// The profile only narrows the vault check: whatever isSafeVaultPath
+		// refuses, the profile refuses too.
+		it.each([
+			'', '/abs.md', 'C:/x.md', 'c:x.md', 'a//b.md', 'a/./b.md', 'a/../b.md', '../b.md', 'World/',
+			`back${String.fromCharCode(92)}slash.md`, `nul${String.fromCharCode(0)}.md`, `del${String.fromCharCode(127)}.md`,
+		])('agrees with isSafeVaultPath on %j', (path) => {
+			expect(isSafeVaultPath(path)).toBe(false);
+			expect(samepageAcceptsPath(path)).toBe(false);
+		});
+
+		it.each(['Page.md', 'World/Town/Inn.md', 'img.png'])('%s is a safe vault path too', (path) => {
+			expect(isSafeVaultPath(path)).toBe(true);
+			expect(samepageAcceptsPath(path)).toBe(true);
+		});
 	});
 
 	describe('samepageAcceptsSize', () => {

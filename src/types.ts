@@ -39,8 +39,8 @@ export const S3_PROVIDER_NAMES: Record<S3ProviderType, string> = {
  */
 export type SyncIntervalMinutes = 0.25 | 1 | 2 | 5 | 10 | 15 | 30;
 
-/** Intervals below this are offered only for samepage (listing our own server is cheap). */
-export const MIN_PAID_SYNC_INTERVAL_MINUTES = 1;
+/** Intervals below this are offered only for samepage (listing our own server is cheap; a third-party bucket bills per request). */
+export const MIN_THIRD_PARTY_SYNC_INTERVAL_MINUTES = 1;
 
 /**
  * Backup interval options

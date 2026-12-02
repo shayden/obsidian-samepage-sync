@@ -22,8 +22,12 @@
 
 import { Plugin } from 'obsidian';
 import { SyncEngine } from './SyncEngine';
-import { MIN_PAID_SYNC_INTERVAL_MINUTES, S3SyncBackupSettings, SyncResult } from '../types';
+import { MIN_THIRD_PARTY_SYNC_INTERVAL_MINUTES, S3SyncBackupSettings, SyncResult } from '../types';
 import { isSamepageProfile } from '../samepage/profile';
+import type { EncryptionCoordinator } from '../crypto/EncryptionCoordinator';
+
+/** What started a sync; logged only, it doesn't change the run. */
+export type SyncTrigger = 'manual' | 'scheduled' | 'startup' | 'change';
 
 /** Quiet time after the last local edit before sync-on-change runs. */
 export const SYNC_ON_CHANGE_DEBOUNCE_MS = 3000;
@@ -36,10 +40,9 @@ export const SYNC_ON_CHANGE_DEBOUNCE_MS = 3000;
 export function effectiveSyncIntervalMs(settings: S3SyncBackupSettings): number {
     const minutes = isSamepageProfile(settings)
         ? settings.syncIntervalMinutes
-        : Math.max(MIN_PAID_SYNC_INTERVAL_MINUTES, settings.syncIntervalMinutes);
+        : Math.max(MIN_THIRD_PARTY_SYNC_INTERVAL_MINUTES, settings.syncIntervalMinutes);
     return minutes * 60 * 1000;
 }
-import type { EncryptionCoordinator } from '../crypto/EncryptionCoordinator';
 
 /**
  * Drives periodic vault synchronisation by wrapping `window.setInterval` in
@@ -71,6 +74,8 @@ export class SyncScheduler {
     /** The period of the running interval, or null when none runs. */
     private intervalMs: number | null = null;
     private changeTimer: number | null = null;
+    /** A debounced edit came due mid-sync; `triggerSync` re-arms it when that sync ends. */
+    private changePending = false;
     private isEnabled = false;
     private isPaused = false;
 
@@ -258,9 +263,10 @@ export class SyncScheduler {
 
     /**
      * A local edit happened: sync once the vault has been quiet for
-     * {@link SYNC_ON_CHANGE_DEBOUNCE_MS}. Each new edit restarts the wait. A
-     * sync still running when the wait ends pushes it back again, so the edit
-     * is picked up by a fresh pass rather than dropped.
+     * {@link SYNC_ON_CHANGE_DEBOUNCE_MS}. Each new edit restarts the wait. If
+     * a sync is still running when the wait ends, the edit is held until that
+     * sync finishes and then debounced again, so a fresh pass picks it up
+     * rather than dropping it.
      */
     notifyLocalChange(): void {
         if (!this.isEnabled || this.isPaused || !this.settings.syncOnChange) return;
@@ -269,7 +275,7 @@ export class SyncScheduler {
             this.changeTimer = null;
             if (!this.isEnabled || this.isPaused) return;
             if (this.syncEngine.isInProgress()) {
-                this.notifyLocalChange();
+                this.changePending = true;
                 return;
             }
             void this.triggerSync('change');
@@ -277,6 +283,7 @@ export class SyncScheduler {
     }
 
     private clearChangeTimer(): void {
+        this.changePending = false;
         if (this.changeTimer !== null) {
             window.clearTimeout(this.changeTimer);
             this.changeTimer = null;
@@ -285,7 +292,7 @@ export class SyncScheduler {
 
     /** Whether a local edit is waiting for its sync-on-change debounce. */
     hasPendingChange(): boolean {
-        return this.changeTimer !== null;
+        return this.changeTimer !== null || this.changePending;
     }
 
     /**
@@ -310,13 +317,14 @@ export class SyncScheduler {
      * - `'scheduled'` — fired automatically by the periodic interval timer.
      * - `'manual'`    — invoked by the user via a command or settings button.
      * - `'startup'`   — invoked once when the plugin loads (sync-on-startup).
+     * - `'change'`    — a local edit's sync-on-change debounce ran out.
      *
      * @param trigger - The source that initiated this sync, for debug logging.
      * @returns A promise resolving to the `SyncResult` from the engine, or
      *   `null` if the connection is changing, encryption blocks sync, another
      *   sync is in progress, or the engine threw an unhandled error.
      */
-    async triggerSync(trigger: 'manual' | 'scheduled' | 'startup' | 'change'): Promise<SyncResult | null> {
+    async triggerSync(trigger: SyncTrigger): Promise<SyncResult | null> {
         if (this.canStart?.() === false) return null;
         if (this.syncEngine.isInProgress()) {
             if (this.settings.debugLogging) {
@@ -354,13 +362,18 @@ export class SyncScheduler {
             this.onSyncError?.(errorMessage);
             console.error('[S3 Sync] Sync failed:', error);
             return null;
+        } finally {
+            if (this.changePending) {
+                this.changePending = false;
+                this.notifyLocalChange();
+            }
         }
     }
 
     /**
      * Returns the approximate time at which the next scheduled sync will fire.
      *
-     * The estimate is computed as `now + interval` (after the paid-provider
+     * The estimate is computed as `now + interval` (after the third-party
      * clamp, as the timer uses) and is therefore
      * only accurate immediately after a sync completes (i.e. it does not track
      * elapsed time since the last tick).  Returns `null` when the scheduler is
