@@ -1,7 +1,7 @@
 {
-	"name": "obsidian-s3-sync-and-backup",
-	"version": "5.1.2",
-	"description": "Vault synchronization and scheduled backups across devices using S3-compatible storage (AWS S3, Cloudflare R2, RustFS, etc.) with optional end-to-end encryption.",
+	"name": "obsidian-samepage-sync",
+	"version": "0.1.0",
+	"description": "Obsidian plugin that syncs a vault with a samepage notebook through samepage's S3 facade. Fork of S3 Sync + Backup by Sathindu.",
 	"main": "main.js",
 	"type": "module",
 	"scripts": {
@@ -24,7 +24,10 @@
 		"backup",
 		"encryption"
 	],
-	"author": "Sathindu",
+	"author": "Page Hayden (https://github.com/shayden)",
+	"contributors": [
+		"Sathindu (https://github.com/sathinduga)"
+	],
 	"license": "MIT",
 	"devDependencies": {
 		"@commitlint/cli": "^18.4.3",
@@ -56,9 +59,14 @@
 		"tweetnacl": "^1.0.3"
 	},
 	"overrides": {
-		"@aws-sdk/xml-builder@3.972.22": {
-			"fast-xml-parser": "5.12.0"
-		},
 		"minimatch@>=7 <11.0.1": "11.0.9"
+	},
+	"homepage": "https://github.com/shayden/obsidian-samepage-sync#readme",
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/shayden/obsidian-samepage-sync.git"
+	},
+	"bugs": {
+		"url": "https://github.com/shayden/obsidian-samepage-sync/issues"
 	}
 }
