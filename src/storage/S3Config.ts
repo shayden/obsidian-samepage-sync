@@ -23,6 +23,7 @@ import { S3ClientConfig } from '@aws-sdk/client-s3';
 import type { S3Credentials } from '../utils/secrets';
 import { S3ProviderType, S3SyncBackupSettings, S3_PROVIDER_NAMES } from '../types';
 import { ObsidianHttpHandler } from './ObsidianHttpHandler';
+import { SAMEPAGE_BUCKET, SAMEPAGE_DEFAULT_ENDPOINT } from '../samepage/profile';
 
 // Provider endpoints are determined dynamically based on settings
 
@@ -40,6 +41,8 @@ import { ObsidianHttpHandler } from './ObsidianHttpHandler';
  */
 export function getEndpointForProvider(settings: S3SyncBackupSettings): string | undefined {
     switch (settings.provider) {
+        case 'samepage':
+            return settings.endpoint.trim() || SAMEPAGE_DEFAULT_ENDPOINT;
         case 'aws':
             // AWS S3 doesn't need explicit endpoint - SDK handles it
             return undefined;
@@ -101,6 +104,8 @@ export function getEndpointForProvider(settings: S3SyncBackupSettings): string |
  */
 export function shouldForcePathStyle(settings: S3SyncBackupSettings): boolean {
     switch (settings.provider) {
+        case 'samepage':
+            return true;
         case 'rustfs':
             // RustFS supports both modes, but path-style is the documented
             // default and works on every deployment without DNS configuration.
@@ -243,15 +248,20 @@ export function validateConnectionSettings(
         );
     }
 
-    if (!settings.bucket) {
+    if (settings.provider === 'samepage') {
+        // Pinned by the profile; the Access bearer token replaces access keys.
+        if (settings.bucket && settings.bucket !== SAMEPAGE_BUCKET) {
+            errors.push(`The samepage bucket is "${SAMEPAGE_BUCKET}"`);
+        }
+    } else if (!settings.bucket) {
         errors.push('Bucket name is required');
     }
 
-    if (!credentials.accessKeyId) {
+    if (settings.provider !== 'samepage' && !credentials.accessKeyId) {
         errors.push('Access Key ID is required (select a secret in Settings)');
     }
 
-    if (!credentials.secretAccessKey) {
+    if (settings.provider !== 'samepage' && !credentials.secretAccessKey) {
         errors.push('Secret Access Key is required (select a secret in Settings)');
     }
 
@@ -303,6 +313,8 @@ export function validateConnectionSettings(
  */
 export function getProviderDisplayName(provider: S3ProviderType): string {
     switch (provider) {
+        case 'samepage':
+            return 'samepage notebook';
         case 'aws':
             return 'AWS S3';
         case 'r2':

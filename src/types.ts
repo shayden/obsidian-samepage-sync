@@ -12,7 +12,7 @@
 /**
  * Supported S3-compatible storage providers
  */
-export type S3ProviderType = 'aws' | 'r2' | 'b2' | 'rustfs' | 'custom';
+export type S3ProviderType = 'samepage' | 'aws' | 'r2' | 'b2' | 'rustfs' | 'custom';
 
 /**
  * Provider display names for UI.
@@ -22,6 +22,7 @@ export type S3ProviderType = 'aws' | 'r2' | 'b2' | 'rustfs' | 'custom';
  * order is: AWS S3 → Cloudflare R2 → Backblaze B2 → RustFS → Other S3-compatible.
  */
 export const S3_PROVIDER_NAMES: Record<S3ProviderType, string> = {
+	samepage: 'samepage notebook',
 	aws: 'AWS S3',
 	r2: 'Cloudflare R2',
 	b2: 'Backblaze B2',

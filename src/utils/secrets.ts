@@ -14,6 +14,7 @@
  */
 
 import type { S3SyncBackupSettings } from '../types';
+import { SAMEPAGE_DUMMY_CREDENTIALS } from '../samepage/profile';
 
 /** Default secret IDs used when migrating legacy plaintext values. */
 export const DEFAULT_ACCESS_KEY_ID_SECRET = 's3-sync-access-key-id';
@@ -66,7 +67,10 @@ export class SecretVault {
 	 * @param settings - Settings holding the secret names.
 	 * @returns Current credential values (empty strings if unset).
 	 */
-	getCredentials(settings: Pick<S3SyncBackupSettings, 'accessKeyIdSecret' | 'secretAccessKeySecret'>): S3Credentials {
+	getCredentials(settings: Pick<S3SyncBackupSettings, 'accessKeyIdSecret' | 'secretAccessKeySecret'> &
+		Partial<Pick<S3SyncBackupSettings, 'provider'>>): S3Credentials {
+		// samepage authenticates with a bearer token; the SDK still wants a pair to sign with.
+		if (settings.provider === 'samepage') return { ...SAMEPAGE_DUMMY_CREDENTIALS };
 		return {
 			accessKeyId: this.get(settings.accessKeyIdSecret),
 			secretAccessKey: this.get(settings.secretAccessKeySecret),

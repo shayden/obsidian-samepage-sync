@@ -53,7 +53,7 @@ export const TEST_PROVIDERS: TestProvider[] = [
     { id: 'cf', name: 'Cloudflare R2', envPrefix: 'CF_', provider: 'r2' },
     { id: 'bb', name: 'Backblaze B2', envPrefix: 'BB_', provider: 'b2' },
     // samepage's notebook S3 facade (a local DEV_MODE server; credentials are ignored).
-    { id: 'sp', name: 'samepage facade', envPrefix: 'SP_', provider: 'custom' },
+    { id: 'sp', name: 'samepage facade', envPrefix: 'SP_', provider: 'samepage' },
     // Future providers (add credentials + uncomment):
     // { id: 'aws', name: 'AWS S3', envPrefix: 'AWS_', provider: 'aws' },
     // { id: 'rustfs', name: 'RustFS', envPrefix: 'RUSTFS_', provider: 'rustfs' },

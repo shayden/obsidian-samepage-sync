@@ -25,6 +25,7 @@ import { SyncPathCodec } from './SyncPathCodec';
 import { SyncPayloadCodec } from './SyncPayloadCodec';
 import { S3Provider } from '../storage/S3Provider';
 import { decide } from './SyncDecisionTable';
+import { isSamepageProfile, samepageAcceptsPath, samepageAcceptsSize } from '../samepage/profile';
 
 /**
  * Immutable snapshot of a single local vault file captured during state discovery.
@@ -196,11 +197,20 @@ export class SyncPlanner {
 	 *
 	 * @returns A map from vault-relative path to its fully populated {@link PathContext}.
 	 */
+	/** samepage profile: local paths over the facade's size cap (see {@link discoverState}). */
+	private oversizePaths = new Set<string>();
+
 	private async discoverState(): Promise<Map<string, PathContext>> {
 		const contexts = new Map<string, PathContext>();
 		const conflictOriginalPaths = new Set<string>();
 
 		const localFiles = this.app.vault.getFiles();
+		// A local file over the samepage facade's cap is left out of every pass
+		// below. Skipping only the local side would read as a local delete and
+		// remove the remote copy.
+		this.oversizePaths = new Set(isSamepageProfile(this.settings)
+			? localFiles.filter((f) => !samepageAcceptsSize(f.path, f.stat.size)).map((f) => f.path)
+			: []);
 		for (const file of localFiles) {
 			if (isConflictFile(file.path)) {
 				const original = this.getOriginalFromConflictFilename(file.path);
@@ -473,6 +483,10 @@ export class SyncPlanner {
 	 */
 	private shouldExclude(path: string): boolean {
 		if (isConflictFile(path)) return true;
+
+		// The samepage facade refuses these, so syncing them would fail every cycle.
+		if (isSamepageProfile(this.settings) &&
+			(!samepageAcceptsPath(path) || this.oversizePaths.has(path))) return true;
 
 		if (isVaultConfigPath(path, this.app.vault.configDir)) return true;
 

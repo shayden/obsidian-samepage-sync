@@ -9,6 +9,7 @@
 
 import { Notice, Plugin } from 'obsidian';
 import { S3SyncBackupSettings, DEFAULT_SETTINGS, type S3ConnectionSettings } from './types';
+import { isSamepageProfile, pinSamepageProfile, SAMEPAGE_DEFAULT_ENDPOINT, samepagePins } from './samepage/profile';
 import { S3SyncBackupSettingTab } from './settings';
 import { StatusBar } from './statusbar';
 import { S3Provider } from './storage/S3Provider';
@@ -304,10 +305,13 @@ export default class S3SyncBackupPlugin extends Plugin {
 	 */
 	async loadSettings(): Promise<void> {
 		this.secrets = new SecretVault(this.app.secretStorage);
-		this.settings = Object.assign({}, DEFAULT_SETTINGS, await this.loadData() as Partial<S3SyncBackupSettings> | null);
+		const saved = await this.loadData() as Partial<S3SyncBackupSettings> | null;
+		// This fork exists to sync with samepage, so a fresh install starts there.
+		this.settings = Object.assign({}, DEFAULT_SETTINGS, saved ?? { provider: 'samepage' });
+		const pinned = pinSamepageProfile(this.settings);
 
 		try {
-			if (this.secrets.migrateLegacySettings(this.settings)) {
+			if (this.secrets.migrateLegacySettings(this.settings) || pinned) {
 				await this.saveData(this.settings);
 			}
 		} catch {
@@ -337,9 +341,10 @@ export default class S3SyncBackupPlugin extends Plugin {
 	}
 
 	private normalizeConnection(connection: S3ConnectionSettings): S3ConnectionSettings {
+		const endpoint = connection.endpoint.trim();
 		return {
 			provider: connection.provider,
-			endpoint: connection.endpoint.trim(),
+			endpoint: connection.provider === 'samepage' ? endpoint || SAMEPAGE_DEFAULT_ENDPOINT : endpoint,
 			region: connection.region.trim(),
 			bucket: connection.bucket.trim(),
 			accessKeyIdSecret: connection.accessKeyIdSecret,
@@ -362,6 +367,7 @@ export default class S3SyncBackupPlugin extends Plugin {
 	/** Save plugin settings to disk and propagate to all subsystems. */
 	async saveSettings(): Promise<void> {
 		await this.queueDataWrite(async () => {
+			pinSamepageProfile(this.settings);
 			await this.saveData({ ...this.settings });
 			this.applySettings();
 		});
@@ -376,7 +382,8 @@ export default class S3SyncBackupPlugin extends Plugin {
 		if (!provider || !this.startupCheckComplete) throw new Error('Wait for plugin startup to finish, then save again');
 		if (this.connectionSaveInProgress) throw new Error('A connection save is already in progress');
 
-		const normalized = this.normalizeConnection(connection);
+		const unpinned = this.normalizeConnection(connection);
+		const normalized = { ...unpinned, ...samepagePins({ ...this.settings, ...unpinned }) };
 		const candidate = { ...this.settings, ...normalized };
 		const errors = validateConnectionSettings(candidate, this.secrets.getCredentials(candidate));
 		if (errors.length) throw new Error(errors.join('. '));
@@ -390,7 +397,8 @@ export default class S3SyncBackupPlugin extends Plugin {
 			const destinationChanged = computeDestinationFingerprint(this.settings) !==
 				computeDestinationFingerprint(next);
 			const sourceIsEncrypted = this.encryptionCoordinator?.getState().remoteMode === 'encrypted';
-			const needsEncryptionConfirmation = destinationChanged &&
+			// samepage stores plaintext by design (the profile pins encryption off).
+			const needsEncryptionConfirmation = destinationChanged && !isSamepageProfile(next) &&
 				(this.settings.encryptionEnabled || this.settings.pendingEncryptedConnection || sourceIsEncrypted);
 			if (needsEncryptionConfirmation) {
 				await this.verifyEncryptedDestination(next);

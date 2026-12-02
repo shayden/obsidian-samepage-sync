@@ -9,6 +9,7 @@
  * - Advanced (debug logging, exclude patterns)
  */
 
+import { isSamepageProfile, SAMEPAGE_DEFAULT_ENDPOINT } from './samepage/profile';
 import { App, Modal, Notice, PluginSettingTab, requireApiVersion, SecretComponent, Setting } from 'obsidian';
 import type { ButtonComponent, SettingDefinitionGroup, SettingDefinitionRender, TextComponent } from 'obsidian';
 import type S3SyncBackupPlugin from './main';
@@ -46,6 +47,7 @@ const SYNC_INTERVAL_NAMES: Record<SyncIntervalMinutes, string> = {
 
 /** Editable starting regions for a provider without a saved connection. */
 const DEFAULT_REGIONS: Record<S3ProviderType, string> = {
+	samepage: 'auto',
 	aws: DEFAULT_SETTINGS.region,
 	r2: 'auto',
 	b2: '',
@@ -153,18 +155,31 @@ export class S3SyncBackupSettingTab extends PluginSettingTab {
 		const connection = new SettingsSection('Connection');
 		this.addConnectionSettings(connection);
 
+		const samepage = isSamepageProfile(this.plugin.settings);
 		const encryption = new SettingsSection('Encryption');
-		encryption.addForm(
-			'End-to-end encryption',
-			['Enable end-to-end encryption', 'Passphrase', 'Remember passphrase'],
-			(containerEl) => { this.renderEncryptionForm(containerEl); },
-		);
+		if (samepage) {
+			encryption.add('End-to-end encryption',
+				'Off for samepage: the notebook keeps pages as plain text so samepage can show and search them.',
+				() => {});
+		} else {
+			encryption.addForm(
+				'End-to-end encryption',
+				['Enable end-to-end encryption', 'Passphrase', 'Remember passphrase'],
+				(containerEl) => { this.renderEncryptionForm(containerEl); },
+			);
+		}
 
 		const sync = new SettingsSection('Sync');
 		this.addSyncSettings(sync);
 
 		const backup = new SettingsSection('Backup');
-		this.addBackupSettings(backup);
+		if (samepage) {
+			backup.add('Backups',
+				'Off for samepage: the notebook accepts only pages, JSON and images, not backup archives.',
+				() => {});
+		} else {
+			this.addBackupSettings(backup);
+		}
 
 		const advanced = new SettingsSection('Advanced');
 		this.addAdvancedSettings(advanced);
@@ -251,7 +266,8 @@ export class S3SyncBackupSettingTab extends PluginSettingTab {
 			});
 		}
 
-		section.add('Region', this.getRegionDescription(), (setting) => {
+		const samepage = isSamepageProfile(this.connection);
+		if (!samepage) section.add('Region', this.getRegionDescription(), (setting) => {
 			setting.addText((text) => {
 				regionInput = text.setDisabled(this.savingConnection)
 					.setPlaceholder(this.getRegionPlaceholder())
@@ -264,7 +280,7 @@ export class S3SyncBackupSettingTab extends PluginSettingTab {
 			});
 		});
 
-		section.add('Bucket', 'Name of your S3 bucket', (setting) => {
+		if (!samepage) section.add('Bucket', 'Name of your S3 bucket', (setting) => {
 			setting.addText((text) => text
 				.setDisabled(this.savingConnection)
 				.setPlaceholder('Bucket name')
@@ -272,14 +288,14 @@ export class S3SyncBackupSettingTab extends PluginSettingTab {
 				.onChange((bucket) => edit({ bucket })));
 		});
 
-		section.add('Access key ID', 'Select or create a secret holding your S3 access key ID', (setting) => {
+		if (!samepage) section.add('Access key ID', 'Select or create a secret holding your S3 access key ID', (setting) => {
 			setting.addComponent((el) => new SecretComponent(this.app, el)
 				.setDisabled(this.savingConnection)
 				.setValue(this.connection.accessKeyIdSecret)
 				.onChange((value) => edit({ accessKeyIdSecret: value ?? '' })));
 		});
 
-		section.add('Secret access key', 'Select or create a secret holding your S3 secret access key', (setting) => {
+		if (!samepage) section.add('Secret access key', 'Select or create a secret holding your S3 secret access key', (setting) => {
 			setting.addComponent((el) => new SecretComponent(this.app, el)
 				.setDisabled(this.savingConnection)
 				.setValue(this.connection.secretAccessKeySecret)
@@ -348,6 +364,8 @@ export class S3SyncBackupSettingTab extends PluginSettingTab {
 	 */
 	private getEndpointDescription(): string {
 		switch (this.connection.provider) {
+			case 'samepage':
+				return `samepage's notebook address. Leave empty for ${SAMEPAGE_DEFAULT_ENDPOINT}.`;
 			case 'r2':
 				return 'Your R2 endpoint URL (https://<ACCOUNT_ID>.r2.cloudflarestorage.com)';
 			case 'b2':
@@ -372,6 +390,8 @@ export class S3SyncBackupSettingTab extends PluginSettingTab {
 	 */
 	private getEndpointPlaceholder(): string {
 		switch (this.connection.provider) {
+			case 'samepage':
+				return SAMEPAGE_DEFAULT_ENDPOINT;
 			case 'r2':
 				return 'https://abc123.r2.cloudflarestorage.com';
 			case 'b2':
@@ -801,8 +821,8 @@ export class S3SyncBackupSettingTab extends PluginSettingTab {
 			});
 		});
 
-		if (this.plugin.settings.syncEnabled) {
-			// Sync Prefix
+		if (this.plugin.settings.syncEnabled && !isSamepageProfile(this.plugin.settings)) {
+			// Sync Prefix (the samepage profile pins it empty)
 			section.add('Sync prefix', 'S3 path prefix for synced files (e.g., "vault" → s3://bucket/vault/)', (setting) => {
 				setting.addText((text) => {
 					text.setDisabled(this.savingConnection);
@@ -815,7 +835,9 @@ export class S3SyncBackupSettingTab extends PluginSettingTab {
 					});
 				});
 			});
+		}
 
+		if (this.plugin.settings.syncEnabled) {
 			// Auto-sync toggle
 			section.add('Auto-sync', 'Automatically sync at regular intervals', (setting) => {
 				setting.addToggle((toggle) => {

@@ -500,7 +500,7 @@ describe('S3Config', () => {
      */
     describe('S3_PROVIDER_NAMES dropdown order', () => {
         it('exposes providers in the documented dropdown order', () => {
-            expect(Object.keys(S3_PROVIDER_NAMES)).toEqual(['aws', 'r2', 'b2', 'rustfs', 'custom']);
+            expect(Object.keys(S3_PROVIDER_NAMES)).toEqual(['samepage', 'aws', 'r2', 'b2', 'rustfs', 'custom']);
         });
     });
 });

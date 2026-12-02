@@ -455,6 +455,27 @@ describe('SyncPlanner', () => {
 
 	describe('discoverState', () => {
 
+		it('samepage profile: syncs only what the facade accepts and drops oversize paths from every pass', async () => {
+			planner = createPlanner({ provider: 'samepage', excludePatterns: [] });
+			const kept = ['World/Town.md', 'World/data.json', 'World/map.PNG', '_assets/a.webp'];
+			for (const path of kept) addVaultFile(path);
+			addVaultFile('World/scan.pdf');
+			addVaultFile('World/.hidden.md');
+			addVaultFile('World/huge.png', 'x', 100, 5 * 1024 * 1024);
+			addVaultFile('World/big.json', 'x', 100, 65 * 1024);
+			s3Provider.listObjects.mockResolvedValue([
+				...kept.map(path => createRemoteObject({ key: `vault/${path}` })),
+				createRemoteObject({ key: 'vault/World/' }),
+				createRemoteObject({ key: 'vault/World/.samepage/folder.json' }),
+				createRemoteObject({ key: 'vault/World/huge.png' }),
+			]);
+			journal.getAllStateRecords.mockResolvedValue([createStateRecord({ path: 'World/huge.png' })]);
+
+			const contexts = await getPlannerPrivate(planner).discoverState();
+
+			expect([...contexts.keys()]).toEqual(kept);
+		});
+
 		it.each(['.obsidian', '.obsidian-mobile'])('ignores %s in local files, S3 objects and journal state', async (configDir) => {
 			vault.configDir = configDir;
 			planner = createPlanner({ excludePatterns: [] });
