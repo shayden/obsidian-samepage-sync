@@ -26,6 +26,8 @@ import { SyncPayloadCodec } from '../../src/sync/SyncPayloadCodec';
 import { SyncPathCodec } from '../../src/sync/SyncPathCodec';
 import { SnapshotCreator } from '../../src/backup/SnapshotCreator';
 import { BackupDownloader } from '../../src/backup/BackupDownloader';
+// Registers the samepage provider profile, which pins encryption off.
+import '../../src/samepage/profile';
 
 jest.mock('../../src/crypto/VaultMarker');
 jest.mock('../../src/crypto/KeyDerivation');
@@ -414,6 +416,18 @@ describe('EncryptionCoordinator', () => {
 			expect(coordinator.getState().remoteMode).toBe('plaintext');
 			expect(settings.encryptionEnabled).toBe(false);
 			expect(callbacks.saveSettings).toHaveBeenCalledTimes(1);
+		});
+
+		it('treats a profile that pins encryption off as plaintext without reading the marker (B6)', async () => {
+			settings.provider = 'samepage';
+			currentMarker().exists.mockRejectedValue(new Error('not signed in'));
+
+			await coordinator.refreshRemoteMode(callbacks.saveSettings);
+
+			expect(currentMarker().exists).not.toHaveBeenCalled();
+			expect(coordinator.getState().remoteMode).toBe('plaintext');
+			expect(coordinator.getBlockReason()).toBeNull();
+			expect(callbacks.saveSettings).not.toHaveBeenCalled();
 		});
 
 		it('does not save settings when no marker exists and local encryption is already disabled', async () => {

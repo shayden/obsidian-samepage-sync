@@ -19,6 +19,7 @@
 
 import { App, Notice, TFile } from 'obsidian';
 import nacl from 'tweetnacl';
+import { getProviderProfile } from '../storage/ProviderProfile';
 import { S3Provider } from '../storage/S3Provider';
 import { SyncPayloadCodec } from '../sync/SyncPayloadCodec';
 import { SyncPathCodec } from '../sync/SyncPathCodec';
@@ -125,10 +126,17 @@ export class EncryptionCoordinator {
 	 * If the remote marker indicates encryption but the local setting disagrees,
 	 * the local setting is auto-aligned (multi-device detection). A pending
 	 * connection keeps its encryption requirement while the marker is absent.
+	 * A provider profile that pins encryption off is plaintext by definition,
+	 * so it skips the marker read (which would fail before sign-in, B6).
 	 * @param saveSettings - Persist a change to the observed encryption mode.
 	 */
 	async refreshRemoteMode(saveSettings: () => Promise<void>): Promise<void> {
 		if (this.confirmingConnection) return;
+		if (getProviderProfile(this.settings.provider).encryptionOff) {
+			this.remoteMode = 'plaintext';
+			this.remoteCheckFailed = false;
+			return;
+		}
 		const destination = computeDestinationFingerprint(this.settings);
 		const pending = this.settings.pendingEncryptedConnection;
 		const isCurrentCheck = () => !this.confirmingConnection && pending === this.settings.pendingEncryptedConnection &&
