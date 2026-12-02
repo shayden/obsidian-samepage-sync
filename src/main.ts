@@ -31,6 +31,7 @@ import { getOrCreateDeviceId, VaultMarker } from './crypto/VaultMarker';
 import { EncryptionCoordinator } from './crypto/EncryptionCoordinator';
 import { BackupResult } from './types';
 import { SecretVault } from './utils/secrets';
+import { openPluginSettings } from './utils/pluginSettings';
 import { computeDestinationFingerprint } from './sync/DestinationFingerprint';
 
 /**
@@ -722,9 +723,8 @@ export default class S3SyncBackupPlugin extends Plugin {
 	/**
 	 * Register all command palette commands for the plugin.
 	 *
-	 * Commands are registered here rather than in a separate `commands.ts` module
-	 * because they require direct access to private plugin methods (triggerManualSync,
-	 * pauseSync, resumeSync). The `checkCallback` pattern is used for pause/resume so
+	 * The ids (`sync-now`, `pause-sync`, ...) are part of users' hotkey bindings,
+	 * so never rename or remove one. The `checkCallback` pattern is used for pause/resume so
 	 * Obsidian only shows commands that are currently applicable.
 	 */
 	private registerCommands(): void {
@@ -776,8 +776,7 @@ export default class S3SyncBackupPlugin extends Plugin {
 			id: 'open-settings',
 			name: 'Open settings',
 			callback: () => {
-				(this.app as unknown as { setting: { open: () => void; openTabById: (id: string) => void } }).setting.open();
-				(this.app as unknown as { setting: { open: () => void; openTabById: (id: string) => void } }).setting.openTabById(this.manifest.id);
+				openPluginSettings(this.app, this.manifest.id);
 			},
 		});
 
