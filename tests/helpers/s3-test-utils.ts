@@ -23,7 +23,8 @@
 import { S3Client, S3ClientConfig } from '@aws-sdk/client-s3';
 import { NodeHttpHandler } from '@smithy/node-http-handler';
 import { S3ProviderType, S3SyncBackupSettings } from '../../src/types';
-import { buildS3ClientConfig } from '../../src/storage/S3Config';
+import { getProviderProfile } from '../../src/storage/ProviderProfile';
+import '../../src/samepage/profile';
 
 /**
  * A provider entry in the test matrix.
@@ -152,7 +153,7 @@ export function describeEachProvider(): ProviderDescribe {
 /**
  * Create a test S3 client for a provider that works in the Node.js test runtime.
  *
- * Crucially, this routes through the plugin's production {@link buildS3ClientConfig}
+ * Crucially, this routes through the plugin's production provider profile
  * so tests exercise the *exact* client configuration the plugin uses — including
  * the checksum settings that fix issue #78 — and only swaps the Obsidian
  * `requestHandler` for a Node-compatible `NodeHttpHandler` (Obsidian's
@@ -163,7 +164,8 @@ export function describeEachProvider(): ProviderDescribe {
  */
 export function createTestS3Client(provider: TestProvider): S3Client {
     const { accessKeyId, secretAccessKey } = getS3Config(provider);
-    const config: S3ClientConfig = buildS3ClientConfig(createTestSettings(provider), { accessKeyId, secretAccessKey });
+    const settings = createTestSettings(provider);
+    const config: S3ClientConfig = getProviderProfile(settings.provider).clientConfig(settings, { accessKeyId, secretAccessKey });
     config.requestHandler = new NodeHttpHandler({
         connectionTimeout: 5000,
         socketTimeout: 30000,

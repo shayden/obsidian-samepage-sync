@@ -1,0 +1,836 @@
+// Jest Snapshot v1, https://goo.gl/fbAQLP
+
+exports[`ProviderProfile contract aws 1`] = `
+{
+  "badEndpoint": {
+    "accepted": [
+      "a.md",
+      "dir/b.json",
+      "img.png",
+      "doc.pdf",
+      "dir/",
+      ".obsidian/app.json",
+      ".samepage/folder.json",
+    ],
+    "backupsAllowed": true,
+    "config": {
+      "bearer": false,
+      "endpoint": undefined,
+      "forcePathStyle": false,
+      "region": "auto",
+    },
+    "displayName": "AWS S3",
+    "encryptionAllowed": true,
+    "oversize": [],
+    "pins": {},
+    "pollMs": [
+      60000,
+      300000,
+    ],
+    "validateStored": [
+      "Access Key ID is required (select a secret in Settings)",
+      "Secret Access Key is required (select a secret in Settings)",
+    ],
+    "validateWithKeys": [],
+  },
+  "blank": {
+    "accepted": [
+      "a.md",
+      "dir/b.json",
+      "img.png",
+      "doc.pdf",
+      "dir/",
+      ".obsidian/app.json",
+      ".samepage/folder.json",
+    ],
+    "backupsAllowed": true,
+    "config": {
+      "bearer": false,
+      "endpoint": undefined,
+      "forcePathStyle": false,
+      "region": "auto",
+    },
+    "displayName": "AWS S3",
+    "encryptionAllowed": true,
+    "oversize": [],
+    "pins": {},
+    "pollMs": [
+      60000,
+      300000,
+    ],
+    "validateStored": [
+      "Bucket name is required",
+      "Access Key ID is required (select a secret in Settings)",
+      "Secret Access Key is required (select a secret in Settings)",
+      "AWS S3 requires a region",
+    ],
+    "validateWithKeys": [
+      "Bucket name is required",
+      "AWS S3 requires a region",
+    ],
+  },
+  "padded": {
+    "accepted": [
+      "a.md",
+      "dir/b.json",
+      "img.png",
+      "doc.pdf",
+      "dir/",
+      ".obsidian/app.json",
+      ".samepage/folder.json",
+    ],
+    "backupsAllowed": true,
+    "config": {
+      "bearer": false,
+      "endpoint": undefined,
+      "forcePathStyle": false,
+      "region": "us-east-1",
+    },
+    "displayName": "AWS S3",
+    "encryptionAllowed": true,
+    "oversize": [],
+    "pins": {},
+    "pollMs": [
+      60000,
+      300000,
+    ],
+    "validateStored": [
+      "Access Key ID is required (select a secret in Settings)",
+      "Secret Access Key is required (select a secret in Settings)",
+    ],
+    "validateWithKeys": [],
+  },
+  "pathStyle": {
+    "accepted": [
+      "a.md",
+      "dir/b.json",
+      "img.png",
+      "doc.pdf",
+      "dir/",
+      ".obsidian/app.json",
+      ".samepage/folder.json",
+    ],
+    "backupsAllowed": true,
+    "config": {
+      "bearer": false,
+      "endpoint": undefined,
+      "forcePathStyle": true,
+      "region": "eu",
+    },
+    "displayName": "AWS S3",
+    "encryptionAllowed": true,
+    "oversize": [],
+    "pins": {},
+    "pollMs": [
+      60000,
+      300000,
+    ],
+    "validateStored": [
+      "Access Key ID is required (select a secret in Settings)",
+      "Secret Access Key is required (select a secret in Settings)",
+    ],
+    "validateWithKeys": [],
+  },
+}
+`;
+
+exports[`ProviderProfile contract b2 1`] = `
+{
+  "badEndpoint": {
+    "accepted": [
+      "a.md",
+      "dir/b.json",
+      "img.png",
+      "doc.pdf",
+      "dir/",
+      ".obsidian/app.json",
+      ".samepage/folder.json",
+    ],
+    "backupsAllowed": true,
+    "config": {
+      "bearer": false,
+      "endpoint": "ftp://user:pw@s3.example.com",
+      "forcePathStyle": true,
+      "region": "auto",
+    },
+    "displayName": "Backblaze B2",
+    "encryptionAllowed": true,
+    "oversize": [],
+    "pins": {},
+    "pollMs": [
+      60000,
+      300000,
+    ],
+    "validateStored": [
+      "Access Key ID is required (select a secret in Settings)",
+      "Secret Access Key is required (select a secret in Settings)",
+      "Enter an HTTP or HTTPS endpoint URL without credentials",
+    ],
+    "validateWithKeys": [
+      "Enter an HTTP or HTTPS endpoint URL without credentials",
+    ],
+  },
+  "blank": {
+    "accepted": [
+      "a.md",
+      "dir/b.json",
+      "img.png",
+      "doc.pdf",
+      "dir/",
+      ".obsidian/app.json",
+      ".samepage/folder.json",
+    ],
+    "backupsAllowed": true,
+    "config": {
+      "throws": "Backblaze B2 requires an endpoint URL (https://s3.<REGION>.backblazeb2.com)",
+    },
+    "displayName": "Backblaze B2",
+    "encryptionAllowed": true,
+    "oversize": [],
+    "pins": {},
+    "pollMs": [
+      60000,
+      300000,
+    ],
+    "validateStored": [
+      "Bucket name is required",
+      "Access Key ID is required (select a secret in Settings)",
+      "Secret Access Key is required (select a secret in Settings)",
+      "Backblaze B2 requires an endpoint URL",
+      "Backblaze B2 requires a region",
+    ],
+    "validateWithKeys": [
+      "Bucket name is required",
+      "Backblaze B2 requires an endpoint URL",
+      "Backblaze B2 requires a region",
+    ],
+  },
+  "padded": {
+    "accepted": [
+      "a.md",
+      "dir/b.json",
+      "img.png",
+      "doc.pdf",
+      "dir/",
+      ".obsidian/app.json",
+      ".samepage/folder.json",
+    ],
+    "backupsAllowed": true,
+    "config": {
+      "bearer": false,
+      "endpoint": " https://s3.example.com ",
+      "forcePathStyle": true,
+      "region": "us-east-1",
+    },
+    "displayName": "Backblaze B2",
+    "encryptionAllowed": true,
+    "oversize": [],
+    "pins": {},
+    "pollMs": [
+      60000,
+      300000,
+    ],
+    "validateStored": [
+      "Access Key ID is required (select a secret in Settings)",
+      "Secret Access Key is required (select a secret in Settings)",
+    ],
+    "validateWithKeys": [],
+  },
+  "pathStyle": {
+    "accepted": [
+      "a.md",
+      "dir/b.json",
+      "img.png",
+      "doc.pdf",
+      "dir/",
+      ".obsidian/app.json",
+      ".samepage/folder.json",
+    ],
+    "backupsAllowed": true,
+    "config": {
+      "bearer": false,
+      "endpoint": "https://s3.example.com",
+      "forcePathStyle": true,
+      "region": "eu",
+    },
+    "displayName": "Backblaze B2",
+    "encryptionAllowed": true,
+    "oversize": [],
+    "pins": {},
+    "pollMs": [
+      60000,
+      300000,
+    ],
+    "validateStored": [
+      "Access Key ID is required (select a secret in Settings)",
+      "Secret Access Key is required (select a secret in Settings)",
+    ],
+    "validateWithKeys": [],
+  },
+}
+`;
+
+exports[`ProviderProfile contract custom 1`] = `
+{
+  "badEndpoint": {
+    "accepted": [
+      "a.md",
+      "dir/b.json",
+      "img.png",
+      "doc.pdf",
+      "dir/",
+      ".obsidian/app.json",
+      ".samepage/folder.json",
+    ],
+    "backupsAllowed": true,
+    "config": {
+      "bearer": false,
+      "endpoint": "ftp://user:pw@s3.example.com",
+      "forcePathStyle": false,
+      "region": "auto",
+    },
+    "displayName": "Other S3-compatible",
+    "encryptionAllowed": true,
+    "oversize": [],
+    "pins": {},
+    "pollMs": [
+      60000,
+      300000,
+    ],
+    "validateStored": [
+      "Access Key ID is required (select a secret in Settings)",
+      "Secret Access Key is required (select a secret in Settings)",
+      "Enter an HTTP or HTTPS endpoint URL without credentials",
+    ],
+    "validateWithKeys": [
+      "Enter an HTTP or HTTPS endpoint URL without credentials",
+    ],
+  },
+  "blank": {
+    "accepted": [
+      "a.md",
+      "dir/b.json",
+      "img.png",
+      "doc.pdf",
+      "dir/",
+      ".obsidian/app.json",
+      ".samepage/folder.json",
+    ],
+    "backupsAllowed": true,
+    "config": {
+      "throws": "Other S3-compatible provider requires an endpoint URL",
+    },
+    "displayName": "Other S3-compatible",
+    "encryptionAllowed": true,
+    "oversize": [],
+    "pins": {},
+    "pollMs": [
+      60000,
+      300000,
+    ],
+    "validateStored": [
+      "Bucket name is required",
+      "Access Key ID is required (select a secret in Settings)",
+      "Secret Access Key is required (select a secret in Settings)",
+      "Other S3-compatible provider requires an endpoint URL",
+    ],
+    "validateWithKeys": [
+      "Bucket name is required",
+      "Other S3-compatible provider requires an endpoint URL",
+    ],
+  },
+  "padded": {
+    "accepted": [
+      "a.md",
+      "dir/b.json",
+      "img.png",
+      "doc.pdf",
+      "dir/",
+      ".obsidian/app.json",
+      ".samepage/folder.json",
+    ],
+    "backupsAllowed": true,
+    "config": {
+      "bearer": false,
+      "endpoint": " https://s3.example.com ",
+      "forcePathStyle": false,
+      "region": "us-east-1",
+    },
+    "displayName": "Other S3-compatible",
+    "encryptionAllowed": true,
+    "oversize": [],
+    "pins": {},
+    "pollMs": [
+      60000,
+      300000,
+    ],
+    "validateStored": [
+      "Access Key ID is required (select a secret in Settings)",
+      "Secret Access Key is required (select a secret in Settings)",
+    ],
+    "validateWithKeys": [],
+  },
+  "pathStyle": {
+    "accepted": [
+      "a.md",
+      "dir/b.json",
+      "img.png",
+      "doc.pdf",
+      "dir/",
+      ".obsidian/app.json",
+      ".samepage/folder.json",
+    ],
+    "backupsAllowed": true,
+    "config": {
+      "bearer": false,
+      "endpoint": "https://s3.example.com",
+      "forcePathStyle": true,
+      "region": "eu",
+    },
+    "displayName": "Other S3-compatible",
+    "encryptionAllowed": true,
+    "oversize": [],
+    "pins": {},
+    "pollMs": [
+      60000,
+      300000,
+    ],
+    "validateStored": [
+      "Access Key ID is required (select a secret in Settings)",
+      "Secret Access Key is required (select a secret in Settings)",
+    ],
+    "validateWithKeys": [],
+  },
+}
+`;
+
+exports[`ProviderProfile contract r2 1`] = `
+{
+  "badEndpoint": {
+    "accepted": [
+      "a.md",
+      "dir/b.json",
+      "img.png",
+      "doc.pdf",
+      "dir/",
+      ".obsidian/app.json",
+      ".samepage/folder.json",
+    ],
+    "backupsAllowed": true,
+    "config": {
+      "bearer": false,
+      "endpoint": "ftp://user:pw@s3.example.com",
+      "forcePathStyle": true,
+      "region": "auto",
+    },
+    "displayName": "Cloudflare R2",
+    "encryptionAllowed": true,
+    "oversize": [],
+    "pins": {},
+    "pollMs": [
+      60000,
+      300000,
+    ],
+    "validateStored": [
+      "Access Key ID is required (select a secret in Settings)",
+      "Secret Access Key is required (select a secret in Settings)",
+      "Enter an HTTP or HTTPS endpoint URL without credentials",
+    ],
+    "validateWithKeys": [
+      "Enter an HTTP or HTTPS endpoint URL without credentials",
+    ],
+  },
+  "blank": {
+    "accepted": [
+      "a.md",
+      "dir/b.json",
+      "img.png",
+      "doc.pdf",
+      "dir/",
+      ".obsidian/app.json",
+      ".samepage/folder.json",
+    ],
+    "backupsAllowed": true,
+    "config": {
+      "throws": "Cloudflare R2 requires an endpoint URL (https://<ACCOUNT_ID>.r2.cloudflarestorage.com)",
+    },
+    "displayName": "Cloudflare R2",
+    "encryptionAllowed": true,
+    "oversize": [],
+    "pins": {},
+    "pollMs": [
+      60000,
+      300000,
+    ],
+    "validateStored": [
+      "Bucket name is required",
+      "Access Key ID is required (select a secret in Settings)",
+      "Secret Access Key is required (select a secret in Settings)",
+      "Cloudflare R2 requires an endpoint URL",
+    ],
+    "validateWithKeys": [
+      "Bucket name is required",
+      "Cloudflare R2 requires an endpoint URL",
+    ],
+  },
+  "padded": {
+    "accepted": [
+      "a.md",
+      "dir/b.json",
+      "img.png",
+      "doc.pdf",
+      "dir/",
+      ".obsidian/app.json",
+      ".samepage/folder.json",
+    ],
+    "backupsAllowed": true,
+    "config": {
+      "bearer": false,
+      "endpoint": " https://s3.example.com ",
+      "forcePathStyle": true,
+      "region": "us-east-1",
+    },
+    "displayName": "Cloudflare R2",
+    "encryptionAllowed": true,
+    "oversize": [],
+    "pins": {},
+    "pollMs": [
+      60000,
+      300000,
+    ],
+    "validateStored": [
+      "Access Key ID is required (select a secret in Settings)",
+      "Secret Access Key is required (select a secret in Settings)",
+    ],
+    "validateWithKeys": [],
+  },
+  "pathStyle": {
+    "accepted": [
+      "a.md",
+      "dir/b.json",
+      "img.png",
+      "doc.pdf",
+      "dir/",
+      ".obsidian/app.json",
+      ".samepage/folder.json",
+    ],
+    "backupsAllowed": true,
+    "config": {
+      "bearer": false,
+      "endpoint": "https://s3.example.com",
+      "forcePathStyle": true,
+      "region": "eu",
+    },
+    "displayName": "Cloudflare R2",
+    "encryptionAllowed": true,
+    "oversize": [],
+    "pins": {},
+    "pollMs": [
+      60000,
+      300000,
+    ],
+    "validateStored": [
+      "Access Key ID is required (select a secret in Settings)",
+      "Secret Access Key is required (select a secret in Settings)",
+    ],
+    "validateWithKeys": [],
+  },
+}
+`;
+
+exports[`ProviderProfile contract rustfs 1`] = `
+{
+  "badEndpoint": {
+    "accepted": [
+      "a.md",
+      "dir/b.json",
+      "img.png",
+      "doc.pdf",
+      "dir/",
+      ".obsidian/app.json",
+      ".samepage/folder.json",
+    ],
+    "backupsAllowed": true,
+    "config": {
+      "bearer": false,
+      "endpoint": "ftp://user:pw@s3.example.com",
+      "forcePathStyle": true,
+      "region": "auto",
+    },
+    "displayName": "RustFS",
+    "encryptionAllowed": true,
+    "oversize": [],
+    "pins": {},
+    "pollMs": [
+      60000,
+      300000,
+    ],
+    "validateStored": [
+      "Access Key ID is required (select a secret in Settings)",
+      "Secret Access Key is required (select a secret in Settings)",
+      "Enter an HTTP or HTTPS endpoint URL without credentials",
+    ],
+    "validateWithKeys": [
+      "Enter an HTTP or HTTPS endpoint URL without credentials",
+    ],
+  },
+  "blank": {
+    "accepted": [
+      "a.md",
+      "dir/b.json",
+      "img.png",
+      "doc.pdf",
+      "dir/",
+      ".obsidian/app.json",
+      ".samepage/folder.json",
+    ],
+    "backupsAllowed": true,
+    "config": {
+      "throws": "RustFS requires an endpoint URL",
+    },
+    "displayName": "RustFS",
+    "encryptionAllowed": true,
+    "oversize": [],
+    "pins": {},
+    "pollMs": [
+      60000,
+      300000,
+    ],
+    "validateStored": [
+      "Bucket name is required",
+      "Access Key ID is required (select a secret in Settings)",
+      "Secret Access Key is required (select a secret in Settings)",
+      "RustFS requires an endpoint URL",
+    ],
+    "validateWithKeys": [
+      "Bucket name is required",
+      "RustFS requires an endpoint URL",
+    ],
+  },
+  "padded": {
+    "accepted": [
+      "a.md",
+      "dir/b.json",
+      "img.png",
+      "doc.pdf",
+      "dir/",
+      ".obsidian/app.json",
+      ".samepage/folder.json",
+    ],
+    "backupsAllowed": true,
+    "config": {
+      "bearer": false,
+      "endpoint": " https://s3.example.com ",
+      "forcePathStyle": true,
+      "region": "us-east-1",
+    },
+    "displayName": "RustFS",
+    "encryptionAllowed": true,
+    "oversize": [],
+    "pins": {},
+    "pollMs": [
+      60000,
+      300000,
+    ],
+    "validateStored": [
+      "Access Key ID is required (select a secret in Settings)",
+      "Secret Access Key is required (select a secret in Settings)",
+    ],
+    "validateWithKeys": [],
+  },
+  "pathStyle": {
+    "accepted": [
+      "a.md",
+      "dir/b.json",
+      "img.png",
+      "doc.pdf",
+      "dir/",
+      ".obsidian/app.json",
+      ".samepage/folder.json",
+    ],
+    "backupsAllowed": true,
+    "config": {
+      "bearer": false,
+      "endpoint": "https://s3.example.com",
+      "forcePathStyle": true,
+      "region": "eu",
+    },
+    "displayName": "RustFS",
+    "encryptionAllowed": true,
+    "oversize": [],
+    "pins": {},
+    "pollMs": [
+      60000,
+      300000,
+    ],
+    "validateStored": [
+      "Access Key ID is required (select a secret in Settings)",
+      "Secret Access Key is required (select a secret in Settings)",
+    ],
+    "validateWithKeys": [],
+  },
+}
+`;
+
+exports[`ProviderProfile contract samepage 1`] = `
+{
+  "badEndpoint": {
+    "accepted": [
+      "a.md",
+      "dir/b.json",
+      "img.png",
+    ],
+    "backupsAllowed": false,
+    "config": {
+      "bearer": true,
+      "endpoint": "ftp://user:pw@s3.example.com",
+      "forcePathStyle": true,
+      "region": "auto",
+    },
+    "displayName": "samepage notebook",
+    "encryptionAllowed": false,
+    "oversize": [
+      "a.png",
+      "a.json",
+    ],
+    "pins": {
+      "backupEnabled": false,
+      "bucket": "notebook",
+      "encryptionEnabled": false,
+      "endpoint": "ftp://user:pw@s3.example.com",
+      "forcePathStyle": true,
+      "pendingEncryptedConnection": false,
+      "region": "auto",
+      "rememberPassphrase": false,
+      "syncPrefix": "",
+    },
+    "pollMs": [
+      15000,
+      300000,
+    ],
+    "validateStored": [
+      "The samepage bucket is "notebook"",
+      "Enter an HTTP or HTTPS endpoint URL without credentials",
+    ],
+    "validateWithKeys": [
+      "The samepage bucket is "notebook"",
+      "Enter an HTTP or HTTPS endpoint URL without credentials",
+    ],
+  },
+  "blank": {
+    "accepted": [
+      "a.md",
+      "dir/b.json",
+      "img.png",
+    ],
+    "backupsAllowed": false,
+    "config": {
+      "bearer": true,
+      "endpoint": "https://samepage-s3.pagefault.page",
+      "forcePathStyle": true,
+      "region": "auto",
+    },
+    "displayName": "samepage notebook",
+    "encryptionAllowed": false,
+    "oversize": [
+      "a.png",
+      "a.json",
+    ],
+    "pins": {
+      "backupEnabled": false,
+      "bucket": "notebook",
+      "encryptionEnabled": false,
+      "endpoint": "https://samepage-s3.pagefault.page",
+      "forcePathStyle": true,
+      "pendingEncryptedConnection": false,
+      "region": "auto",
+      "rememberPassphrase": false,
+      "syncPrefix": "",
+    },
+    "pollMs": [
+      15000,
+      300000,
+    ],
+    "validateStored": [],
+    "validateWithKeys": [],
+  },
+  "padded": {
+    "accepted": [
+      "a.md",
+      "dir/b.json",
+      "img.png",
+    ],
+    "backupsAllowed": false,
+    "config": {
+      "bearer": true,
+      "endpoint": "https://s3.example.com",
+      "forcePathStyle": true,
+      "region": "us-east-1",
+    },
+    "displayName": "samepage notebook",
+    "encryptionAllowed": false,
+    "oversize": [
+      "a.png",
+      "a.json",
+    ],
+    "pins": {
+      "backupEnabled": false,
+      "bucket": "notebook",
+      "encryptionEnabled": false,
+      "endpoint": "https://s3.example.com",
+      "forcePathStyle": true,
+      "pendingEncryptedConnection": false,
+      "region": "auto",
+      "rememberPassphrase": false,
+      "syncPrefix": "",
+    },
+    "pollMs": [
+      15000,
+      300000,
+    ],
+    "validateStored": [],
+    "validateWithKeys": [],
+  },
+  "pathStyle": {
+    "accepted": [
+      "a.md",
+      "dir/b.json",
+      "img.png",
+    ],
+    "backupsAllowed": false,
+    "config": {
+      "bearer": true,
+      "endpoint": "https://s3.example.com",
+      "forcePathStyle": true,
+      "region": "eu",
+    },
+    "displayName": "samepage notebook",
+    "encryptionAllowed": false,
+    "oversize": [
+      "a.png",
+      "a.json",
+    ],
+    "pins": {
+      "backupEnabled": false,
+      "bucket": "notebook",
+      "encryptionEnabled": false,
+      "endpoint": "https://s3.example.com",
+      "forcePathStyle": true,
+      "pendingEncryptedConnection": false,
+      "region": "auto",
+      "rememberPassphrase": false,
+      "syncPrefix": "",
+    },
+    "pollMs": [
+      15000,
+      300000,
+    ],
+    "validateStored": [
+      "The samepage bucket is "notebook"",
+    ],
+    "validateWithKeys": [
+      "The samepage bucket is "notebook"",
+    ],
+  },
+}
+`;

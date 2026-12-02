@@ -25,7 +25,7 @@ import { SyncPathCodec } from './SyncPathCodec';
 import { SyncPayloadCodec } from './SyncPayloadCodec';
 import { S3Provider } from '../storage/S3Provider';
 import { decide } from './SyncDecisionTable';
-import { isSamepageProfile, samepageAcceptsPath, samepageAcceptsSize } from '../samepage/profile';
+import { getProviderProfile } from '../storage/ProviderProfile';
 
 /**
  * Immutable snapshot of a single local vault file captured during state discovery.
@@ -183,9 +183,6 @@ export class SyncPlanner {
 		return this.sortPlan(plan);
 	}
 
-	/** samepage profile: local paths over the facade's size cap (see {@link discoverState}). */
-	private oversizePaths = new Set<string>();
-
 	/**
 	 * Aggregates all observable state into a map of {@link PathContext} objects, one per unique path.
 	 *
@@ -209,22 +206,21 @@ export class SyncPlanner {
 		const conflictOriginalPaths = new Set<string>();
 
 		const localFiles = this.app.vault.getFiles();
-		// A local file over the samepage facade's cap is left out of every pass
+		// A local file over the provider's size cap is left out of every pass
 		// below. Skipping only the local side would read as a local delete and
 		// remove the remote copy.
-		this.oversizePaths = new Set(isSamepageProfile(this.settings)
-			? localFiles.filter((f) => !samepageAcceptsSize(f.path, f.stat.size)).map((f) => f.path)
-			: []);
+		const profile = getProviderProfile(this.settings.provider);
+		const oversize = new Set(localFiles.filter((f) => !profile.acceptsSize(f.path, f.stat.size)).map((f) => f.path));
 		for (const file of localFiles) {
 			if (isConflictFile(file.path)) {
 				const original = this.getOriginalFromConflictFilename(file.path);
-				if (original && !this.shouldExclude(original)) {
+				if (original && !this.shouldExclude(original, oversize)) {
 					conflictOriginalPaths.add(original);
 				}
 				continue;
 			}
 
-			if (this.shouldExclude(file.path)) continue;
+			if (this.shouldExclude(file.path, oversize)) continue;
 
 			const ctx = this.getOrCreate(contexts, file.path);
 			ctx.local = { file, mtime: file.stat.mtime, size: file.stat.size };
@@ -235,7 +231,7 @@ export class SyncPlanner {
 			if (this.pathCodec.isMetadataKey(obj.key)) continue;
 
 			const localPath = this.pathCodec.remoteToLocal(obj.key);
-			if (!localPath || this.shouldExclude(localPath)) continue;
+			if (!localPath || this.shouldExclude(localPath, oversize)) continue;
 
 			const ctx = this.getOrCreate(contexts, localPath);
 			ctx.remote = {
@@ -245,14 +241,14 @@ export class SyncPlanner {
 
 		const allBaselines = await this.journal.getAllStateRecords();
 		for (const baseline of allBaselines) {
-			if (this.shouldExclude(baseline.path)) continue;
+			if (this.shouldExclude(baseline.path, oversize)) continue;
 			const ctx = this.getOrCreate(contexts, baseline.path);
 			ctx.baseline = baseline;
 		}
 
 		const allConflicts = await this.journal.getAllConflicts();
 		for (const conflict of allConflicts) {
-			if (this.shouldExclude(conflict.path)) continue;
+			if (this.shouldExclude(conflict.path, oversize)) continue;
 			const ctx = this.getOrCreate(contexts, conflict.path);
 			ctx.conflict = conflict;
 		}
@@ -499,17 +495,17 @@ export class SyncPlanner {
 	 * - It matches any pattern in `settings.excludePatterns` — user-configured glob exclusions.
 	 *
 	 * @param path - Vault-relative file path to evaluate.
+	 * @param oversize - Local paths over the provider's size cap this pass (left out on both sides).
 	 * @returns `true` if the path should be skipped entirely; `false` if it should be planned.
 	 */
-	private shouldExclude(path: string): boolean {
+	private shouldExclude(path: string, oversize: ReadonlySet<string>): boolean {
 		// Remote keys become vault paths: never plan one that could escape the vault.
 		if (!isSafeVaultPath(path)) return true;
 
 		if (isConflictFile(path)) return true;
 
-		// The samepage facade refuses these, so syncing them would fail every cycle.
-		if (isSamepageProfile(this.settings) &&
-			(!samepageAcceptsPath(path) || this.oversizePaths.has(path))) return true;
+		// The provider would refuse these, so syncing them would fail every cycle.
+		if (oversize.has(path) || !getProviderProfile(this.settings.provider).acceptsPath(path)) return true;
 
 		if (isVaultConfigPath(path, this.app.vault.configDir)) return true;
 

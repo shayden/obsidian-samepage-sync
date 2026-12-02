@@ -58,4 +58,19 @@ export default tseslint.config(
 			"import/first": "error",
 		},
 	},
+	// Fork boundary: only the composition root (main.ts, settings.ts) may import
+	// samepage/; everything else reaches it through storage/ProviderProfile.
+	// (import/no-restricted-paths needs a TypeScript resolver this config lacks.)
+	{
+		files: ["src/*/**/*.ts"],
+		ignores: ["src/samepage/**"],
+		rules: {
+			"no-restricted-imports": ["error", {
+				patterns: [{
+					regex: "(^|/)samepage(/|$)",
+					message: "Reach provider-specific behaviour through storage/ProviderProfile.",
+				}],
+			}],
+		},
+	},
 );

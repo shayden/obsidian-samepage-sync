@@ -10,8 +10,10 @@
  */
 
 import type { S3SyncBackupSettings } from '../types';
-import type { S3Credentials } from '../utils/secrets';
 import { isSafeVaultPath } from '../utils/paths';
+import { ObsidianHttpHandler } from '../storage/ObsidianHttpHandler';
+import { PLACEHOLDER_CREDENTIALS, registerProviderProfile, type ProviderProfile } from '../storage/ProviderProfile';
+import { buildS3ClientConfig, validateConnectionSettings } from '../storage/S3Config';
 
 /** Production S3 hostname (its own Cloudflare Access app with managed OAuth). */
 export const SAMEPAGE_DEFAULT_ENDPOINT = 'https://samepage-s3.pagefault.page';
@@ -30,15 +32,6 @@ export const FORK_DEFAULTS: Readonly<Partial<S3SyncBackupSettings>> = {
 	syncIntervalMinutes: 0.25,
 };
 
-/**
- * Placeholder credentials. The SDK refuses to build a client without some,
- * and the bearer handler strips the SigV4 headers it signs with them.
- */
-export const SAMEPAGE_DUMMY_CREDENTIALS: S3Credentials = Object.freeze({
-	accessKeyId: 'samepage',
-	secretAccessKey: 'samepage',
-});
-
 /** Raster formats the facade accepts (it decodes them, so the extension is only a hint). */
 const RASTER_EXTENSIONS = new Set(['png', 'jpg', 'jpeg', 'gif', 'webp']);
 
@@ -52,39 +45,15 @@ export function isSamepageProfile(settings: Pick<S3SyncBackupSettings, 'provider
 	return settings.provider === 'samepage';
 }
 
-/**
- * Force the settings the facade requires. Mutates in place (the plugin shares
- * one settings object across subsystems) and is idempotent.
- *
- * @returns `true` when anything changed.
- */
-export function pinSamepageProfile(settings: S3SyncBackupSettings): boolean {
-	let changed = false;
-	const pins = samepagePins(settings);
-	for (const key of Object.keys(pins) as (keyof S3SyncBackupSettings)[]) {
-		if (settings[key] !== pins[key]) {
-			setSetting(settings, key, pins[key]);
-			changed = true;
-		}
-	}
-	return changed;
+/** The configured endpoint, or production when it is blank. */
+export function samepageEndpoint(settings: Pick<S3SyncBackupSettings, 'endpoint'>): string {
+	return settings.endpoint.trim() || SAMEPAGE_DEFAULT_ENDPOINT;
 }
 
-/** Type-checked single-field write, for loops over setting keys. */
-function setSetting<K extends keyof S3SyncBackupSettings>(
-	settings: S3SyncBackupSettings, key: K, value: S3SyncBackupSettings[K],
-): void {
-	settings[key] = value;
-}
-
-/**
- * The fields the profile forces, for callers that must merge them without
- * overwriting unrelated settings. Empty for other providers.
- */
-export function samepagePins(settings: S3SyncBackupSettings): Partial<S3SyncBackupSettings> {
-	if (!isSamepageProfile(settings)) return {};
+/** The fields the facade requires (see {@link ProviderProfile.pins}). */
+function samepagePins(settings: S3SyncBackupSettings): Partial<S3SyncBackupSettings> {
 	return {
-		endpoint: settings.endpoint.trim() || SAMEPAGE_DEFAULT_ENDPOINT,
+		endpoint: samepageEndpoint(settings),
 		bucket: SAMEPAGE_BUCKET,
 		region: 'auto',
 		forcePathStyle: true,
@@ -135,3 +104,31 @@ export function samepageAcceptsSize(path: string, size: number): boolean {
 	if (RASTER_EXTENSIONS.has(ext)) return size <= SAMEPAGE_MAX_RASTER_BYTES;
 	return true;
 }
+
+export const SAMEPAGE_PROFILE: ProviderProfile = {
+	displayName: 'samepage notebook',
+	endpoint: samepageEndpoint,
+	clientConfig(settings, credentials, auth) {
+		const config = buildS3ClientConfig(
+			{ ...settings, endpoint: samepageEndpoint(settings), forcePathStyle: true }, credentials);
+		// The Access bearer token replaces SigV4 (the authorizer strips its headers).
+		return { ...config, requestHandler: new ObsidianHttpHandler({ requestTimeout: 30000, auth }) };
+	},
+	validate(settings) {
+		// The bucket is pinned and the bearer token replaces access keys.
+		const errors = settings.bucket && settings.bucket !== SAMEPAGE_BUCKET
+			? [`The samepage bucket is "${SAMEPAGE_BUCKET}"`]
+			: [];
+		return errors.concat(validateConnectionSettings({ ...settings, bucket: SAMEPAGE_BUCKET }, PLACEHOLDER_CREDENTIALS));
+	},
+	requiresAccessKeys: false,
+	pins: samepagePins,
+	acceptsPath: samepageAcceptsPath,
+	acceptsSize: samepageAcceptsSize,
+	// Listing our own server is cheap, so the 15 s poll is allowed.
+	minSyncIntervalMinutes: 0,
+	encryptionOff: 'Off for samepage: the notebook keeps pages as plain text so samepage can show and search them.',
+	backupsOff: 'Off for samepage: the notebook accepts only pages, JSON and images, not backup archives.',
+};
+
+registerProviderProfile('samepage', SAMEPAGE_PROFILE);

@@ -10,6 +10,7 @@
  */
 
 import { isSamepageProfile, SAMEPAGE_DEFAULT_ENDPOINT } from './samepage/profile';
+import { getProviderProfile } from './storage/ProviderProfile';
 import { App, Modal, Notice, PluginSettingTab, requireApiVersion, SecretComponent, Setting } from 'obsidian';
 import type { ButtonComponent, SettingDefinitionGroup, SettingDefinitionRender, TextComponent } from 'obsidian';
 import type S3SyncBackupPlugin from './main';
@@ -19,7 +20,6 @@ import {
 	type S3ConnectionSettings,
 	S3_PROVIDER_NAMES,
 	SyncIntervalMinutes,
-	MIN_THIRD_PARTY_SYNC_INTERVAL_MINUTES,
 	BackupInterval,
 	BACKUP_INTERVAL_NAMES,
 	RetentionMode,
@@ -162,12 +162,10 @@ export class S3SyncBackupSettingTab extends PluginSettingTab {
 		const connection = new SettingsSection('Connection');
 		this.addConnectionSettings(connection);
 
-		const samepage = isSamepageProfile(this.plugin.settings);
+		const profile = getProviderProfile(this.plugin.settings.provider);
 		const encryption = new SettingsSection('Encryption');
-		if (samepage) {
-			encryption.add('End-to-end encryption',
-				'Off for samepage: the notebook keeps pages as plain text so samepage can show and search them.',
-				() => {});
+		if (profile.encryptionOff) {
+			encryption.add('End-to-end encryption', profile.encryptionOff, () => {});
 		} else {
 			encryption.addForm(
 				'End-to-end encryption',
@@ -180,10 +178,8 @@ export class S3SyncBackupSettingTab extends PluginSettingTab {
 		this.addSyncSettings(sync);
 
 		const backup = new SettingsSection('Backup');
-		if (samepage) {
-			backup.add('Backups',
-				'Off for samepage: the notebook accepts only pages, JSON and images, not backup archives.',
-				() => {});
+		if (profile.backupsOff) {
+			backup.add('Backups', profile.backupsOff, () => {});
 		} else {
 			this.addBackupSettings(backup);
 		}
@@ -273,9 +269,11 @@ export class S3SyncBackupSettingTab extends PluginSettingTab {
 			});
 		}
 
-		const samepage = isSamepageProfile(this.connection);
-		if (samepage) this.addSamepageAccount(section);
-		if (!samepage) section.add('Region', this.getRegionDescription(), (setting) => {
+		const profile = getProviderProfile(this.connection.provider);
+		// Rows for what the profile pins or doesn't need are hidden.
+		const pinned = profile.pins({ ...this.plugin.settings, ...this.connection });
+		if (isSamepageProfile(this.connection)) this.addSamepageAccount(section);
+		if (!('region' in pinned)) section.add('Region', this.getRegionDescription(), (setting) => {
 			setting.addText((text) => {
 				regionInput = text.setDisabled(this.savingConnection)
 					.setPlaceholder(this.getRegionPlaceholder())
@@ -288,7 +286,7 @@ export class S3SyncBackupSettingTab extends PluginSettingTab {
 			});
 		});
 
-		if (!samepage) section.add('Bucket', 'Name of your S3 bucket', (setting) => {
+		if (!('bucket' in pinned)) section.add('Bucket', 'Name of your S3 bucket', (setting) => {
 			setting.addText((text) => text
 				.setDisabled(this.savingConnection)
 				.setPlaceholder('Bucket name')
@@ -296,14 +294,14 @@ export class S3SyncBackupSettingTab extends PluginSettingTab {
 				.onChange((bucket) => edit({ bucket })));
 		});
 
-		if (!samepage) section.add('Access key ID', 'Select or create a secret holding your S3 access key ID', (setting) => {
+		if (profile.requiresAccessKeys) section.add('Access key ID', 'Select or create a secret holding your S3 access key ID', (setting) => {
 			setting.addComponent((el) => new SecretComponent(this.app, el)
 				.setDisabled(this.savingConnection)
 				.setValue(this.connection.accessKeyIdSecret)
 				.onChange((value) => edit({ accessKeyIdSecret: value ?? '' })));
 		});
 
-		if (!samepage) section.add('Secret access key', 'Select or create a secret holding your S3 secret access key', (setting) => {
+		if (profile.requiresAccessKeys) section.add('Secret access key', 'Select or create a secret holding your S3 secret access key', (setting) => {
 			setting.addComponent((el) => new SecretComponent(this.app, el)
 				.setDisabled(this.savingConnection)
 				.setValue(this.connection.secretAccessKeySecret)
@@ -860,8 +858,9 @@ export class S3SyncBackupSettingTab extends PluginSettingTab {
 			});
 		});
 
-		if (this.plugin.settings.syncEnabled && !isSamepageProfile(this.plugin.settings)) {
-			// Sync Prefix (the samepage profile pins it empty)
+		const pinned = getProviderProfile(this.plugin.settings.provider).pins(this.plugin.settings);
+		if (this.plugin.settings.syncEnabled && !('syncPrefix' in pinned)) {
+			// Sync Prefix (unless the provider profile pins it)
 			section.add('Sync prefix', 'S3 path prefix for synced files (e.g., "vault" → s3://bucket/vault/)', (setting) => {
 				setting.addText((text) => {
 					text.setDisabled(this.savingConnection);
@@ -893,13 +892,14 @@ export class S3SyncBackupSettingTab extends PluginSettingTab {
 			// Sync interval (only shown if auto-sync enabled)
 			if (this.plugin.settings.autoSyncEnabled) {
 				const samepage = isSamepageProfile(this.plugin.settings);
+				const floor = getProviderProfile(this.plugin.settings.provider).minSyncIntervalMinutes;
 				section.add('Sync interval',
 					samepage ? 'How often to check samepage for changes' : 'How often to automatically sync',
 					(setting) => {
 						setting.addDropdown((dropdown) => {
 							// Numeric keys enumerate out of order ("0.25" after the integers), so sort.
 							const options = (Object.keys(SYNC_INTERVAL_NAMES).map(Number) as SyncIntervalMinutes[])
-								.filter((minutes) => samepage || minutes >= MIN_THIRD_PARTY_SYNC_INTERVAL_MINUTES)
+								.filter((minutes) => minutes >= floor)
 								.sort((a, b) => a - b);
 							for (const minutes of options) {
 								dropdown.addOption(String(minutes), SYNC_INTERVAL_NAMES[minutes]);

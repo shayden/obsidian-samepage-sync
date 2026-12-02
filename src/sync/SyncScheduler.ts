@@ -22,8 +22,8 @@
 
 import { Plugin } from 'obsidian';
 import { SyncEngine } from './SyncEngine';
-import { MIN_THIRD_PARTY_SYNC_INTERVAL_MINUTES, S3SyncBackupSettings, SyncResult } from '../types';
-import { isSamepageProfile } from '../samepage/profile';
+import { S3SyncBackupSettings, SyncResult } from '../types';
+import { getProviderProfile } from '../storage/ProviderProfile';
 import type { EncryptionCoordinator } from '../crypto/EncryptionCoordinator';
 
 /** What started a sync; logged only, it doesn't change the run. */
@@ -33,15 +33,13 @@ export type SyncTrigger = 'manual' | 'scheduled' | 'startup' | 'change';
 export const SYNC_ON_CHANGE_DEBOUNCE_MS = 3000;
 
 /**
- * The periodic sync interval in ms. Sub-minute polling is for samepage only
- * (listing our own server is cheap); other providers are clamped to a minute
- * so a setting carried over from the samepage profile can't run up a bill.
+ * The periodic sync interval in ms, clamped to the provider profile's floor,
+ * so a sub-minute poll carried over from another profile can't run up a
+ * third-party bill.
  */
 export function effectiveSyncIntervalMs(settings: S3SyncBackupSettings): number {
-    const minutes = isSamepageProfile(settings)
-        ? settings.syncIntervalMinutes
-        : Math.max(MIN_THIRD_PARTY_SYNC_INTERVAL_MINUTES, settings.syncIntervalMinutes);
-    return minutes * 60 * 1000;
+    const floor = getProviderProfile(settings.provider).minSyncIntervalMinutes;
+    return Math.max(floor, settings.syncIntervalMinutes) * 60 * 1000;
 }
 
 /**

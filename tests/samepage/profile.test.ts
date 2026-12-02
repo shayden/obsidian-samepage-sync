@@ -1,10 +1,11 @@
 import { DEFAULT_SETTINGS, type S3SyncBackupSettings } from '../../src/types';
 import {
-	isSamepageProfile, pinSamepageProfile, samepageAcceptsPath, samepageAcceptsSize, samepagePins,
-	SAMEPAGE_BUCKET, SAMEPAGE_DEFAULT_ENDPOINT,
+	isSamepageProfile, samepageAcceptsPath, samepageAcceptsSize,
+	SAMEPAGE_BUCKET, SAMEPAGE_DEFAULT_ENDPOINT, SAMEPAGE_PROFILE,
 } from '../../src/samepage/profile';
-import { buildS3ClientConfig, getEndpointForProvider, validateConnectionSettings } from '../../src/storage/S3Config';
-import { SecretVault } from '../../src/utils/secrets';
+import {
+	applyProfilePins, getProviderProfile, PLACEHOLDER_CREDENTIALS, resolveCredentials,
+} from '../../src/storage/ProviderProfile';
 import { isSafeVaultPath } from '../../src/utils/paths';
 
 function settings(overrides: Partial<S3SyncBackupSettings> = {}): S3SyncBackupSettings {
@@ -12,32 +13,36 @@ function settings(overrides: Partial<S3SyncBackupSettings> = {}): S3SyncBackupSe
 }
 
 describe('samepage profile', () => {
-	describe('pinSamepageProfile', () => {
+	it('is registered for the samepage provider', () => {
+		expect(getProviderProfile('samepage')).toBe(SAMEPAGE_PROFILE);
+	});
+
+	describe('applyProfilePins', () => {
 		it('forces the facade settings and reports the change once', () => {
 			const s = settings({
 				provider: 'samepage', endpoint: '  ', bucket: 'other', syncPrefix: 'vault',
 				encryptionEnabled: true, pendingEncryptedConnection: true, rememberPassphrase: true,
 				backupEnabled: true, forcePathStyle: false, region: 'us-east-1',
 			});
-			expect(pinSamepageProfile(s)).toBe(true);
+			expect(applyProfilePins(s)).toBe(true);
 			expect(s).toMatchObject({
 				endpoint: SAMEPAGE_DEFAULT_ENDPOINT, bucket: SAMEPAGE_BUCKET, syncPrefix: '', region: 'auto',
 				forcePathStyle: true, encryptionEnabled: false, pendingEncryptedConnection: false,
 				rememberPassphrase: false, backupEnabled: false,
 			});
-			expect(pinSamepageProfile(s)).toBe(false);
+			expect(applyProfilePins(s)).toBe(false);
 		});
 
 		it('keeps a custom endpoint (local dev)', () => {
 			const s = settings({ provider: 'samepage', endpoint: 'http://127.0.0.1:18081' });
-			pinSamepageProfile(s);
+			applyProfilePins(s);
 			expect(s.endpoint).toBe('http://127.0.0.1:18081');
 		});
 
 		it('leaves other providers alone', () => {
 			const s = settings({ provider: 'r2', backupEnabled: true, syncPrefix: 'vault' });
-			expect(pinSamepageProfile(s)).toBe(false);
-			expect(samepagePins(s)).toEqual({});
+			expect(applyProfilePins(s)).toBe(false);
+			expect(getProviderProfile(s.provider).pins(s)).toEqual({});
 			expect(s.backupEnabled).toBe(true);
 			expect(isSamepageProfile(s)).toBe(false);
 		});
@@ -85,20 +90,19 @@ describe('samepage profile', () => {
 	describe('S3 config', () => {
 		it('uses the default endpoint, path style and no access keys', () => {
 			const s = settings({ provider: 'samepage', endpoint: '' });
-			expect(getEndpointForProvider(s)).toBe(SAMEPAGE_DEFAULT_ENDPOINT);
+			expect(SAMEPAGE_PROFILE.endpoint(s)).toBe(SAMEPAGE_DEFAULT_ENDPOINT);
 			const creds = { accessKeyId: '', secretAccessKey: '' };
-			expect(buildS3ClientConfig(s, creds).forcePathStyle).toBe(true);
-			expect(validateConnectionSettings({ ...s, bucket: '' }, creds)).toEqual([]);
-			expect(validateConnectionSettings({ ...s, bucket: 'x' }, creds)).toEqual(['The samepage bucket is "notebook"']);
+			const config = SAMEPAGE_PROFILE.clientConfig(s, creds);
+			expect(config).toMatchObject({ endpoint: SAMEPAGE_DEFAULT_ENDPOINT, forcePathStyle: true });
+			expect(SAMEPAGE_PROFILE.validate({ ...s, bucket: '' }, creds)).toEqual([]);
+			expect(SAMEPAGE_PROFILE.validate({ ...s, bucket: 'x' }, creds)).toEqual(['The samepage bucket is "notebook"']);
 		});
 
 		it('resolves placeholder credentials without touching SecretStorage', () => {
-			const store = { getSecret: jest.fn(), setSecret: jest.fn() };
-			const vault = new SecretVault(store);
-			expect(vault.getCredentials(settings({ provider: 'samepage', accessKeyIdSecret: 'id' }))).toEqual({
-				accessKeyId: 'samepage', secretAccessKey: 'samepage',
-			});
-			expect(store.getSecret).not.toHaveBeenCalled();
+			const stored = jest.fn();
+			expect(resolveCredentials(settings({ provider: 'samepage', accessKeyIdSecret: 'id' }), stored))
+				.toEqual(PLACEHOLDER_CREDENTIALS);
+			expect(stored).not.toHaveBeenCalled();
 		});
 	});
 });

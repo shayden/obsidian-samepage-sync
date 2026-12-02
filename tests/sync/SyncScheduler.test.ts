@@ -9,6 +9,7 @@ import { effectiveSyncIntervalMs, SYNC_ON_CHANGE_DEBOUNCE_MS, SyncScheduler } fr
 import { SyncEngine } from '../../src/sync/SyncEngine';
 import { DEFAULT_SETTINGS, S3SyncBackupSettings, SyncResult } from '../../src/types';
 import type { EncryptionCoordinator } from '../../src/crypto/EncryptionCoordinator';
+import '../../src/samepage/profile';
 
 interface MockPlugin {
 	registerInterval: jest.Mock<number, [number]>;

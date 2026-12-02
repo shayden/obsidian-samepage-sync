@@ -8,9 +8,8 @@
 import { Notice, type Plugin, requestUrl } from 'obsidian';
 import type { S3SyncBackupSettings } from '../types';
 import type { SecretStore } from '../utils/secrets';
-import { getEndpointForProvider } from '../storage/S3Config';
 import { SAMEPAGE_AUTH_ACTION, SamepageAuth, type SamepageAuthStatus } from './auth';
-import { isSamepageProfile } from './profile';
+import { isSamepageProfile, samepageEndpoint } from './profile';
 
 export interface SamepageHost {
 	plugin: Plugin;
@@ -32,7 +31,7 @@ export class SamepageSession {
 			secrets: host.secrets,
 			endpoint: () => {
 				const settings = host.settings();
-				return isSamepageProfile(settings) ? getEndpointForProvider(settings) ?? '' : '';
+				return isSamepageProfile(settings) ? samepageEndpoint(settings) : '';
 			},
 			openUrl: (url) => { window.open(url); },
 			onStatusChange: (status) => { this.onStatusChange(status); },

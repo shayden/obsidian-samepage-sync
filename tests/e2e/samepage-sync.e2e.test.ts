@@ -14,7 +14,8 @@
 
 import { TFile } from 'obsidian';
 
-import { pinSamepageProfile } from '../../src/samepage/profile';
+import '../../src/samepage/profile';
+import { applyProfilePins } from '../../src/storage/ProviderProfile';
 import {
 	createDevice, getConfiguredProviders, initDevice, teardownDevice, type E2EDevice,
 } from './helpers/e2e-harness';
@@ -29,7 +30,7 @@ const PNG = Uint8Array.from(atob(
 
 function newDevice(deviceId: string): E2EDevice {
 	const device = createDevice({ provider: provider!, deviceId, testPrefix: '' });
-	pinSamepageProfile(device.settings);
+	applyProfilePins(device.settings);
 	device.settings.excludePatterns = [];
 	device.pathCodec.updatePrefix(device.settings.syncPrefix);
 	device.syncEngine.updateSettings(device.settings);

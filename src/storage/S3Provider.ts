@@ -38,7 +38,8 @@ import {
     ListObjectsV2CommandOutput,
 } from '@aws-sdk/client-s3';
 import { PayloadFormat, S3DownloadResult, S3HeadResult, S3ObjectInfo, S3SyncBackupSettings } from '../types';
-import { buildS3ClientConfig, providerSupportsConditionalWrites, validateConnectionSettings } from './S3Config';
+import { providerSupportsConditionalWrites } from './S3Config';
+import { getProviderProfile } from './ProviderProfile';
 import { normalizePrefix } from '../utils/paths';
 import type { CredentialsResolver, S3Credentials } from '../utils/secrets';
 
@@ -130,7 +131,7 @@ export class S3Provider {
 
         this.destroy();
         this.clientCredentials = { ...current };
-        this.client = new S3Client(buildS3ClientConfig(this.settings, this.clientCredentials, this.auth));
+        this.client = new S3Client(getProviderProfile(this.settings.provider).clientConfig(this.settings, this.clientCredentials, this.auth));
         return this.client;
     }
 
@@ -155,7 +156,7 @@ export class S3Provider {
         const credentials = this.client && !this.clientCredentials
             ? await this.client.config.credentials()
             : this.resolveCredentials();
-        const errors = validateConnectionSettings(this.settings, credentials);
+        const errors = getProviderProfile(this.settings.provider).validate(this.settings, credentials);
         if (errors.length > 0) {
             throw new Error(`Configuration errors: ${errors.join(', ')}`);
         }

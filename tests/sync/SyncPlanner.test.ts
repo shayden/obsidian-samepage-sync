@@ -18,6 +18,7 @@ import { S3Provider } from '../../src/storage/S3Provider';
 import { SyncJournal } from '../../src/sync/SyncJournal';
 import { SyncPathCodec } from '../../src/sync/SyncPathCodec';
 import { SyncPayloadCodec } from '../../src/sync/SyncPayloadCodec';
+import '../../src/samepage/profile';
 
 jest.mock('../../src/storage/S3Provider', () => ({
 	S3Provider: jest.fn().mockImplementation(() => ({
@@ -85,7 +86,7 @@ interface SyncPlannerPrivate {
 	classifyLocal(ctx: PathContextLike): Promise<LocalClassification>;
 	classifyRemote(ctx: PathContextLike): Promise<RemoteClassification>;
 	sortPlan(plan: SyncPlanItem[]): SyncPlanItem[];
-	shouldExclude(path: string): boolean;
+	shouldExclude(path: string, oversize: ReadonlySet<string>): boolean;
 	getOriginalFromConflictFilename(conflictPath: string): string | null;
 }
 
@@ -916,19 +917,19 @@ describe('SyncPlanner', () => {
 
 	describe('shouldExclude', () => {
 		it('excludes conflict artifact files', () => {
-			expect(getPlannerPrivate(planner).shouldExclude('folder/LOCAL_note.md')).toBe(true);
+			expect(getPlannerPrivate(planner).shouldExclude('folder/LOCAL_note.md', new Set())).toBe(true);
 		});
 
 		it('excludes files whose filename starts with .obsidian-s3-sync', () => {
-			expect(getPlannerPrivate(planner).shouldExclude('folder/.obsidian-s3-sync-log.json')).toBe(true);
+			expect(getPlannerPrivate(planner).shouldExclude('folder/.obsidian-s3-sync-log.json', new Set())).toBe(true);
 		});
 
 		it('excludes files that match the configured glob patterns', () => {
-			expect(getPlannerPrivate(planner).shouldExclude('.trash/file.md')).toBe(true);
+			expect(getPlannerPrivate(planner).shouldExclude('.trash/file.md', new Set())).toBe(true);
 		});
 
 		it('does not exclude ordinary files', () => {
-			expect(getPlannerPrivate(planner).shouldExclude('notes/regular.md')).toBe(false);
+			expect(getPlannerPrivate(planner).shouldExclude('notes/regular.md', new Set())).toBe(false);
 		});
 	});
 
