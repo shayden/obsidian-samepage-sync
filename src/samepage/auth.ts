@@ -103,9 +103,22 @@ export async function pkceChallenge(verifier: string): Promise<string> {
 	return base64url(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier)));
 }
 
-/** The OAuth resource (RFC 8707) for an endpoint: its origin. */
+const LOOPBACK_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]']);
+
+/**
+ * The OAuth resource (RFC 8707) for an endpoint: its origin. It must be
+ * HTTPS: discovery and the bearer token travel to it, so over plain HTTP a
+ * network attacker could read the token or swap the OAuth endpoints.
+ * Loopback HTTP stays allowed for a local DEV_MODE facade.
+ *
+ * @throws When the endpoint is not an HTTPS (or loopback HTTP) URL.
+ */
 export function resourceFor(endpoint: string): string {
-	return new URL(endpoint).origin;
+	const url = new URL(endpoint);
+	if (url.protocol !== 'https:' && !(url.protocol === 'http:' && LOOPBACK_HOSTS.has(url.hostname))) {
+		throw new Error('The samepage endpoint must use HTTPS');
+	}
+	return url.origin;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -302,8 +315,10 @@ export class SamepageAuth implements RequestAuthorizer {
 			return false;
 		}
 		if (response.status !== 200) {
-			// 400 invalid_grant means the grant session ended (or the token was reused).
-			if (response.status >= 400 && response.status < 500) {
+			// 400 invalid_grant means the grant session ended (or the token was reused);
+			// 401 means the client is unknown. Anything else (a 429 rate limit, a
+			// transient 403 or 5xx) may pass, so keep the refresh token for the next try.
+			if (response.status === 400 || response.status === 401) {
 				this.save({ resource: stored.resource, clientId: stored.clientId, account: stored.account });
 				this.setStatus('needs-sign-in');
 			}

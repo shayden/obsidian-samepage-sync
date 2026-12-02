@@ -1,5 +1,5 @@
 import {
-	base64url, pkceChallenge, SamepageAuth, SAMEPAGE_AUTH_SECRET_ID, SAMEPAGE_REDIRECT_URI,
+	base64url, pkceChallenge, resourceFor, SamepageAuth, SAMEPAGE_AUTH_SECRET_ID, SAMEPAGE_REDIRECT_URI,
 	type AuthHttp, type SamepageAuthStatus,
 } from '../../src/samepage/auth';
 
@@ -181,6 +181,31 @@ describe('SamepageAuth', () => {
 		expect(JSON.parse(ctx.secrets.map.get(SAMEPAGE_AUTH_SECRET_ID)!)).toEqual({ resource: ENDPOINT, clientId: 'client-1' });
 		expect(await headersFor(ctx.auth)).toEqual({ 'content-type': 'text/markdown' });
 	});
+
+	it.each([403, 429, 503])('keeps the refresh token after a transient %i on refresh', async (status) => {
+		const ctx = setup();
+		await signIn(ctx);
+		ctx.access.state.refreshStatus = status;
+		ctx.advance(900_000);
+		expect((await headersFor(ctx.auth)).authorization).toBeUndefined();
+		expect(ctx.auth.getStatus()).toBe('signed-in');
+		expect(JSON.parse(ctx.secrets.map.get(SAMEPAGE_AUTH_SECRET_ID)!).refreshToken).toBe('refresh-1');
+
+		ctx.access.state.refreshStatus = 200;
+		expect((await headersFor(ctx.auth)).authorization).toBe('Bearer access-2');
+	});
+
+	it('refuses a plain-HTTP endpoint: no discovery, no token', async () => {
+		const ctx = setup('http://sp.example');
+		await expect(ctx.auth.startSignIn()).rejects.toThrow('must use HTTPS');
+		expect(await headersFor(ctx.auth, 'http://sp.example/notebook/Page.md')).toEqual({ 'content-type': 'text/markdown' });
+		expect(ctx.access.calls).toHaveLength(0);
+	});
+
+	it.each(['http://localhost:18081', 'http://127.0.0.1:18081', 'http://[::1]:18081'])(
+		'allows loopback HTTP for a dev facade (%s)', (endpoint) => {
+			expect(resourceFor(endpoint)).toBe(endpoint);
+		});
 
 	it('keeps the refresh token when Access is unreachable', async () => {
 		const ctx = setup();

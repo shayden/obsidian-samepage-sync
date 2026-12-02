@@ -298,9 +298,33 @@ export function isConflictFile(path: string): boolean {
  * @returns Whether the path should be excluded from file transfers and tracking.
  */
 export function isVaultConfigPath(path: string, configDir: string): boolean {
-    const normalized = normalizePath(path);
-    const config = normalizePath(configDir);
+    // Case-insensitive: on Windows and macOS `.OBSIDIAN/` is the config folder.
+    const normalized = normalizePath(path).toLowerCase();
+    const config = normalizePath(configDir).toLowerCase();
     return normalized === config || normalized.startsWith(`${config}/`);
+}
+
+/**
+ * Check that a path is a plain vault-relative file path that cannot escape
+ * the vault or alias another path. Remote keys are attacker-controlled for
+ * anyone with write access to the bucket, so they pass this before any vault
+ * write: a key like `x/../.obsidian/plugins/p/main.js` would otherwise slip
+ * past {@link isVaultConfigPath} and plant plugin code.
+ *
+ * Rejects empty paths, absolute paths (`/x`, `C:/x`), backslashes, control
+ * characters, and empty, `.` or `..` segments.
+ *
+ * @example
+ * isSafeVaultPath('Notes/note.md')        // → true
+ * isSafeVaultPath('Notes/../x.md')        // → false
+ * isSafeVaultPath('./.obsidian/app.json') // → false
+ */
+export function isSafeVaultPath(path: string): boolean {
+    if (!path) return false;
+    // eslint-disable-next-line no-control-regex -- matching control characters is the point
+    if (/[\u0000-\u001f\u007f\\]/.test(path)) return false;
+    if (/^[A-Za-z]:/.test(path)) return false;
+    return path.split('/').every((segment) => segment !== '' && segment !== '.' && segment !== '..');
 }
 
 /**

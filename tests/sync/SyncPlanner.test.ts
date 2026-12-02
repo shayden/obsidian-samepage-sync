@@ -493,6 +493,23 @@ describe('SyncPlanner', () => {
 			expect([...contexts.keys()]).toEqual(['Notes/Keep.md']);
 		});
 
+		it('never plans a remote key that could escape the vault or reach the config folder', async () => {
+			planner = createPlanner({ excludePatterns: [] });
+			s3Provider.listObjects.mockResolvedValue([
+				'Notes/Keep.md',
+				'Notes/../.obsidian/plugins/evil/main.js',
+				'./.obsidian/plugins/evil/main.js',
+				'../outside.md',
+				'Notes//double.md',
+				'Notes/back\\slash.md',
+				'.OBSIDIAN/plugins/evil/main.js',
+			].map(path => createRemoteObject({ key: `vault/${path}` })));
+
+			const contexts = await getPlannerPrivate(planner).discoverState();
+
+			expect([...contexts.keys()]).toEqual(['Notes/Keep.md']);
+		});
+
 		it('filters vault-relative file paths, folder globs and extension globs on both sides', async () => {
 			planner = createPlanner({ excludePatterns: ['Private/Journal.md', 'Archive/**', '*.canvas', '**/*.canvas'] });
 			const excluded = ['Private/Journal.md', 'Archive/2026/Note.md', 'Board.canvas', 'Notes/Board.canvas'];

@@ -15,6 +15,7 @@ import {
     addPrefix,
     removePrefix,
     isVaultConfigPath,
+    isSafeVaultPath,
 } from '../../src/utils/paths';
 
 describe('Path Utils', () => {
@@ -258,6 +259,37 @@ describe('Path Utils', () => {
             expect(isVaultConfigPath('.obsidian-mobile-notes/note.md', '.obsidian-mobile')).toBe(false);
             expect(isVaultConfigPath('Notes/.obsidian-mobile/recipe.md', '.obsidian-mobile')).toBe(false);
             expect(isVaultConfigPath('Private/Keep.md', '.obsidian-mobile')).toBe(false);
+        });
+
+        it('ignores case, as Windows and macOS file systems do', () => {
+            expect(isVaultConfigPath('.OBSIDIAN/plugins/x/main.js', '.obsidian')).toBe(true);
+            expect(isVaultConfigPath('.Obsidian', '.obsidian')).toBe(true);
+        });
+    });
+
+    describe('isSafeVaultPath', () => {
+        it.each(['note.md', 'Notes/note.md', 'a/b/c/.hidden.md', 'Notes/..notes.md', 'Notes/v1.2/x.md'])(
+            'accepts %s', (path) => {
+                expect(isSafeVaultPath(path)).toBe(true);
+            });
+
+        it.each([
+            '',
+            '/etc/passwd',
+            'C:/Windows/x.md',
+            'c:x.md',
+            '..',
+            '../outside.md',
+            'Notes/../.obsidian/plugins/evil/main.js',
+            './.obsidian/app.json',
+            'Notes/./note.md',
+            'Notes//note.md',
+            'Notes/',
+            'Notes\\..\\x.md',
+            'Notes/a\u0000b.md',
+            'Notes/a\nb.md',
+        ])('rejects %j', (path) => {
+            expect(isSafeVaultPath(path)).toBe(false);
         });
     });
 });

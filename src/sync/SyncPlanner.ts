@@ -18,7 +18,7 @@ import {
 	SyncPlanItem,
 	SyncStateRecord,
 } from '../types';
-import { isConflictFile, matchesAnyGlob, getFilename, isVaultConfigPath } from '../utils/paths';
+import { isConflictFile, matchesAnyGlob, getFilename, isVaultConfigPath, isSafeVaultPath } from '../utils/paths';
 import { readVaultFile } from '../utils/vaultFiles';
 import { SyncJournal } from './SyncJournal';
 import { SyncPathCodec } from './SyncPathCodec';
@@ -482,6 +482,9 @@ export class SyncPlanner {
 	 * @returns `true` if the path should be skipped entirely; `false` if it should be planned.
 	 */
 	private shouldExclude(path: string): boolean {
+		// Remote keys become vault paths: never plan one that could escape the vault.
+		if (!isSafeVaultPath(path)) return true;
+
 		if (isConflictFile(path)) return true;
 
 		// The samepage facade refuses these, so syncing them would fail every cycle.
