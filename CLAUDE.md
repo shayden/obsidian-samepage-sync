@@ -9,10 +9,10 @@ Upstream conventions are in [`AGENTS.md`](AGENTS.md); they still apply.
 ## Fork rules
 
 - **Published** as the public repo `shayden/obsidian-samepage-sync` (remote
-  `origin`), default branch `samepage`. Don't push `main` there: upstream's
+  `origin`), default branch `main-samepage-sync`. Don't push `main` there: upstream's
   workflows run on `main` and would fire with no secrets.
-- **Branch `samepage`** carries the fork. Pull from upstream deliberately
-  and review the diff (`git fetch upstream && git log samepage..upstream/main`).
+- **Branch `main-samepage-sync`** carries the fork. Pull from upstream deliberately
+  and review the diff (`git fetch upstream && git log main-samepage-sync..upstream/main`).
   Never auto-update.
 - **Install without scripts**: `npm ci --ignore-scripts`, then `npm audit`
   must be clean, as samepage's deploy requires.
