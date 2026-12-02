@@ -26,3 +26,5 @@ data.json
 
 # Environment variables
 .env
+# samepage Sync release assets (scripts/Build-SamepageSync.ps1)
+dist/

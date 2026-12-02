@@ -1,3 +1,28 @@
+# samepage Sync
+
+This is a fork of [Obsidian S3 Sync + Backup](https://github.com/sathinduga/obsidian-s3-sync-and-backup)
+(MIT, by Sathindu). It syncs an Obsidian vault with a **samepage notebook**
+through samepage's S3 facade. The other providers still work.
+
+- **Install:** run `./scripts/Build-SamepageSync.ps1 -Vault <path to vault>`, then
+  enable **samepage Sync** under Community plugins. The script runs a clean
+  `npm ci --ignore-scripts`, `npm audit`, lint and the unit tests, then builds.
+- **Connect:** a fresh install starts on the *samepage notebook* provider.
+  Open the settings and choose **Sign in**. A browser opens the Cloudflare
+  Access login, and when it finishes Obsidian reopens and the first sync
+  runs. If the browser doesn't open, use the link in the notice or in
+  settings. When the sign-in eventually lapses, a notice asks you to sign in
+  again.
+- **What syncs:** Markdown, JSON, and PNG/JPEG/GIF/WebP images (up to 4 MB
+  each; JSON up to 64 KB). Other files, hidden files and folders, and
+  `.obsidian/` stay local. Encryption and backups are off for samepage.
+- **When:** about 3 seconds after you stop editing, plus a check for
+  samepage-side changes every 15 seconds.
+- **Local dev:** set the endpoint to a `DEV_MODE` samepage S3 listener
+  (for example `http://127.0.0.1:18081`). It needs no sign-in.
+
+The upstream documentation follows.
+
 # Obsidian S3 Sync + Backup
 
 Vault synchronization and scheduled backups across devices using S3-compatible storage (AWS S3, Cloudflare R2, Backblaze B2, RustFS, etc.) with optional end-to-end encryption.
