@@ -30,9 +30,23 @@ Upstream conventions are in [`AGENTS.md`](AGENTS.md); they still apply.
 ## Tests
 
 - `npm run lint`, `npm run test:unit`, `npm run build`.
-- The facade conformance suite
-  (`tests/storage/SamepageFacade.integration.test.ts`) needs a samepage dev
-  server with `DEV_MODE=1 S3_ADDR=127.0.0.1:18081`, then
+- **Isolated rig** (`tests/wdio/`, Docker): `scripts/Test-E2E.ps1` (or
+  `npm run test:e2e:obsidian`) builds the plugin and a `samepage:e2e` image
+  from `../samepage`, then runs a compose stack of the dev facade plus real
+  Obsidian under Xvfb, driven by wdio-obsidian-service. It never touches a
+  real vault or the local Obsidian config. `-Suite jest` runs the Jest facade
+  suites (`SamepageFacade` conformance, the two-device `samepage-sync` pipeline)
+  in the same stack with `SP_*` preset; `-Suite all` runs both.
+  `-ObsidianVersion earliest|latest|x.y.z` (default: the manifest's
+  `minAppVersion`), `-Spec specs/<name>.e2e.ts`. Results and screenshots land
+  in `tests/wdio/test-results/`.
+- **Writing wdio specs:** each spec file gets a fresh session and an emptied
+  notebook (`beforeSession` wipe); use `tests/wdio/helpers/facade.ts` to read
+  or seed the remote. Obsidian ≥ 1.15 opens settings in a popout window, so
+  switch window handles (see `specs/smoke.e2e.ts`). The rig has its own
+  `package.json`/lockfile; its `npm audit` must be clean too.
+- **Facade suites by hand:** a samepage dev server with
+  `DEV_MODE=1 S3_ADDR=127.0.0.1:18081`, then
   `NODE_OPTIONS=--experimental-vm-modules` and `SP_URL`,
   `SP_BUCKET_NAME=notebook`, `SP_ACCESS_KEY`, `SP_SECRET_ACCESS_KEY` (any
   values) for `npx jest --config jest.integration.config.cjs SamepageFacade`.

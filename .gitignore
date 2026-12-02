@@ -33,3 +33,4 @@ dist/
 test-results/
 .obsidian-cache/
 !tests/wdio/vaults/**/data.json
+tests/wdio/vaults/basic/Attachments/oversize.png

@@ -1,0 +1,9 @@
+*
+!package.json
+!package-lock.json
+!tsconfig.json
+!jest.integration.config.cjs
+!jest.e2e.config.cjs
+!src/
+!tests/
+tests/wdio

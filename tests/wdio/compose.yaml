@@ -23,11 +23,26 @@ services:
     shm_size: 1gb
     environment:
       OBSIDIAN_VERSION: ${OBSIDIAN_VERSION:-earliest}
+      E2E_SPEC: ${E2E_SPEC:-}
     tmpfs:
       - /home/e2e/.config:uid=10001,gid=10001
     volumes:
       - obsidian-cache:/cache
       - ./test-results:/e2e/test-results
+
+  # The Jest facade suites; only runs when targeted (Test-E2E.ps1 -Suite jest).
+  jest:
+    profiles: [jest]
+    build:
+      context: ../..
+      dockerfile: tests/wdio/Dockerfile.jest
+    network_mode: service:facade
+    depends_on: [facade]
+    environment:
+      SP_URL: http://127.0.0.1:18081
+      SP_BUCKET_NAME: notebook
+      SP_ACCESS_KEY: e2e # DEV_MODE ignores credentials
+      SP_SECRET_ACCESS_KEY: e2e
 
 volumes:
   obsidian-cache:

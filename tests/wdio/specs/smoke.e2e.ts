@@ -1,5 +1,6 @@
 import { browser, expect } from '@wdio/globals';
 import * as path from 'node:path';
+import { getText, listKeys } from '../helpers/facade.js';
 
 // Phase 0.1 spike: Obsidian boots under Xvfb, the plugin loads with the
 // fixture's samepage settings, and its settings tab renders.
@@ -10,6 +11,15 @@ describe('smoke', () => {
 			return p ? { provider: p.settings?.provider, endpoint: p.settings?.endpoint } : null;
 		});
 		expect(settings).toEqual({ provider: 'samepage', endpoint: 'http://127.0.0.1:18081' });
+	});
+
+	it('uploads the fixture vault to the empty notebook', async () => {
+		const want = ['Welcome.md', 'Notes/Project.md', 'Notes/Daily/2026-01-01.md', 'Attachments/small.png'];
+		await browser.waitUntil(async () => {
+			const keys = await listKeys();
+			return want.every((k) => keys.includes(k));
+		}, { timeout: 60_000, interval: 2_000, timeoutMsg: 'first sync did not reach the facade' });
+		expect(await getText('Welcome.md')).toContain('Welcome');
 	});
 
 	it('renders the settings tab', async () => {

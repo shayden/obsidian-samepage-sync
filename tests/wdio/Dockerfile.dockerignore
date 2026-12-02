@@ -6,3 +6,4 @@
 tests/wdio/node_modules
 tests/wdio/test-results
 tests/wdio/.obsidian-cache
+tests/wdio/vaults/basic/Attachments/oversize.png

@@ -20,6 +20,8 @@ RUN npm ci --ignore-scripts
 
 COPY --chown=e2e:e2e tests/wdio/ ./
 COPY --chown=e2e:e2e main.js manifest.json styles.css ./plugin/
+# Over the samepage profile's 4 MiB raster cap (E4); built here, never committed.
+RUN node fixtures/make-png.mjs vaults/basic/Attachments/oversize.png 1280
 
 ENV OBSIDIAN_CACHE=/cache
 CMD ["sh", "./run-in-xvfb.sh"]

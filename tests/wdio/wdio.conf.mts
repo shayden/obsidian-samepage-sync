@@ -1,5 +1,6 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import { wipeRemote } from './helpers/facade.js';
 
 // Runs only inside the `obsidian` container of compose.yaml. The plugin build
 // is copied to /e2e/plugin and the fixture vault is copied per session by the
@@ -41,6 +42,11 @@ export const config: WebdriverIO.Config = {
 	outputDir: path.resolve('test-results/logs'),
 	mochaOpts: { ui: 'bdd', timeout: 120_000 },
 	logLevel: 'warn',
+	// Each spec file is its own session over one shared facade: start it with an
+	// empty notebook, before Obsidian opens and runs its first sync.
+	beforeSession: async () => {
+		await wipeRemote();
+	},
 	afterTest: async (test, _ctx, { passed }) => {
 		if (!passed) {
 			const name = `${test.parent} ${test.title}`.replace(/[^\w.-]+/g, '_');
