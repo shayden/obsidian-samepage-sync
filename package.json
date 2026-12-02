@@ -1,6 +1,6 @@
 {
 	"name": "obsidian-samepage-sync",
-	"version": "0.2.1",
+	"version": "0.2.2",
 	"description": "Obsidian plugin that syncs a vault with a samepage notebook through samepage's S3 facade. Fork of S3 Sync + Backup by Sathindu.",
 	"main": "main.js",
 	"type": "module",

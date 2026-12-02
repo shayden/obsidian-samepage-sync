@@ -1,7 +1,7 @@
 {
 	"id": "samepage-sync",
 	"name": "samepage Sync",
-	"version": "0.2.1",
+	"version": "0.2.2",
 	"minAppVersion": "1.11.5",
 	"description": "Sync a vault with a samepage notebook (fork of S3 Sync + Backup by Sathindu).",
 	"author": "Page Hayden",
