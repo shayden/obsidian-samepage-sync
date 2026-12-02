@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="docs/samepage-icon.svg" alt="samepage icon: a white squiggle on a blue square" width="96" height="96">
+</p>
+
 # samepage Sync
 
 An [Obsidian](https://obsidian.md) plugin that keeps a vault in sync with a
@@ -38,7 +42,19 @@ Backblaze B2, RustFS) still work: see [their guide](docs/upstream-guide.md).
 
 ## Install
 
-### With the install script (recommended)
+### From a release
+
+1. From the [latest release](https://github.com/shayden/obsidian-samepage-sync/releases/latest),
+   download `main.js`, `manifest.json` and `styles.css`.
+2. Optionally, check them against `SHA256SUMS` in the same release, for
+   example with `sha256sum -c SHA256SUMS` (Linux),
+   `shasum -a 256 -c SHA256SUMS` (macOS) or `Get-FileHash` (Windows).
+3. Create the folder `<vault>/.obsidian/plugins/samepage-sync/` and put the
+   three files in it.
+4. In Obsidian, open **Settings → Community plugins**, reload the list and
+   enable **samepage Sync**.
+
+### From source, with the install script
 
 ```sh
 git clone https://github.com/shayden/obsidian-samepage-sync.git
@@ -58,7 +74,7 @@ The script:
 Then, in Obsidian, open **Settings → Community plugins**, reload the list
 and enable **samepage Sync**.
 
-### By hand
+### From source, by hand
 
 ```sh
 npm ci --ignore-scripts
@@ -72,7 +88,7 @@ Copy `main.js`, `manifest.json` and `styles.css` into
 ### On other devices
 
 Copy the same three files into each vault's `.obsidian/plugins/samepage-sync/`
-folder, for example from `dist/<version>/`. Each device signs in separately.
+folder, from a release or from `dist/<version>/`. Each device signs in separately.
 
 ### Updating
 
