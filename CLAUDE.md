@@ -42,9 +42,11 @@ Upstream conventions are in [`AGENTS.md`](AGENTS.md); they still apply.
   in `tests/wdio/test-results/`.
 - **Writing wdio specs:** each spec file gets a fresh session and an emptied
   notebook (`beforeSession` wipe); use `tests/wdio/helpers/facade.ts` to read
-  or seed the remote. Obsidian ≥ 1.15 opens settings in a popout window, so
-  switch window handles (see `specs/smoke.e2e.ts`). The rig has its own
-  `package.json`/lockfile; its `npm audit` must be clean too.
+  or seed the remote (`e11-*` specs start pre-seeded, see `wdio.conf.mts`), and `helpers/obsidian.ts` to drive the plugin. Obsidian ≥ 1.15 opens settings in a popout window, so
+  switch window handles (see `specs/e01-install.e2e.ts`). The rig has its own
+  `package.json`/lockfile; its `npm audit` must be clean too. A spec that pins
+  a confirmed, unfixed bug uses `itBug('B<n>', ...)`: skipped by default, run
+  with `-KnownBugs`; the fix turns it into a plain `it`.
 - **Facade suites by hand:** a samepage dev server with
   `DEV_MODE=1 S3_ADDR=127.0.0.1:18081`, then
   `NODE_OPTIONS=--experimental-vm-modules` and `SP_URL`,

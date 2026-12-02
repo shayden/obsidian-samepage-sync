@@ -5,6 +5,8 @@ import {
 	PutObjectCommand,
 	S3Client,
 } from '@aws-sdk/client-s3';
+import * as fs from 'node:fs';
+import * as path from 'node:path';
 
 // The dev facade on the shared loopback (compose.yaml). DEV_MODE accepts any
 // credentials, so these are placeholders, not secrets.
@@ -50,4 +52,13 @@ export async function getText(key: string): Promise<string | undefined> {
 
 export async function putText(key: string, body: string): Promise<void> {
 	await s3.send(new PutObjectCommand({ Bucket: BUCKET, Key: key, Body: body, ContentType: 'text/markdown' }));
+}
+
+/** Uploads files from a local folder byte-for-byte (keys are the relative paths). */
+export async function seedFromDir(dir: string, relPaths: string[]): Promise<void> {
+	for (const rel of relPaths) {
+		const body = fs.readFileSync(path.join(dir, rel));
+		const type = rel.endsWith('.md') ? 'text/markdown' : rel.endsWith('.png') ? 'image/png' : 'application/octet-stream';
+		await s3.send(new PutObjectCommand({ Bucket: BUCKET, Key: rel, Body: body, ContentType: type }));
+	}
 }

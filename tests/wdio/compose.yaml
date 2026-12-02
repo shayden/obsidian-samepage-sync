@@ -24,6 +24,7 @@ services:
     environment:
       OBSIDIAN_VERSION: ${OBSIDIAN_VERSION:-earliest}
       E2E_SPEC: ${E2E_SPEC:-}
+      E2E_KNOWN_BUGS: ${E2E_KNOWN_BUGS:-}
     tmpfs:
       - /home/e2e/.config:uid=10001,gid=10001
     volumes:

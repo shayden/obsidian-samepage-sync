@@ -1,6 +1,6 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import { wipeRemote } from './helpers/facade.js';
+import { seedFromDir, wipeRemote } from './helpers/facade.js';
 
 // Runs only inside the `obsidian` container of compose.yaml. The plugin build
 // is copied to /e2e/plugin and the fixture vault is copied per session by the
@@ -13,6 +13,8 @@ const appVersion =
 		? (JSON.parse(fs.readFileSync(path.resolve('plugin/manifest.json'), 'utf8')) as { minAppVersion: string })
 				.minAppVersion
 		: requested;
+
+const FIXTURE_NOTES = ['Welcome.md', 'Notes/Project.md', 'Notes/Daily/2026-01-01.md', 'Attachments/small.png'];
 
 export const config: WebdriverIO.Config = {
 	runner: 'local',
@@ -44,8 +46,13 @@ export const config: WebdriverIO.Config = {
 	logLevel: 'warn',
 	// Each spec file is its own session over one shared facade: start it with an
 	// empty notebook, before Obsidian opens and runs its first sync.
-	beforeSession: async () => {
+	// A spec named e11-* instead starts with the fixture's notes already in the
+	// notebook, byte-identical (a second device joining an existing notebook).
+	beforeSession: async (_config, _caps, specs) => {
 		await wipeRemote();
+		if (specs.some((s) => /e11-[^/]*$/.test(String(s)))) {
+			await seedFromDir(path.resolve('vaults/basic'), FIXTURE_NOTES);
+		}
 	},
 	afterTest: async (test, _ctx, { passed }) => {
 		if (!passed) {

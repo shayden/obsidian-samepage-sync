@@ -23,6 +23,10 @@ version such as 1.12.4.
 Run only these spec files (paths relative to tests/wdio, e.g.
 specs/smoke.e2e.ts).
 
+.PARAMETER KnownBugs
+Also run the specs that pin confirmed, still-open bugs (itBug in
+tests/wdio/helpers/obsidian.ts). They are expected to fail until fixed.
+
 .PARAMETER SamepagePath
 The samepage checkout to build the facade from. Defaults to ../samepage.
 
@@ -41,6 +45,7 @@ param(
 	[string]$Suite = 'obsidian',
 	[string]$ObsidianVersion = 'earliest',
 	[string[]]$Spec,
+	[switch]$KnownBugs,
 	[string]$SamepagePath,
 	[switch]$SkipFacadeBuild,
 	[switch]$Keep
@@ -80,6 +85,7 @@ try {
 
 	$env:OBSIDIAN_VERSION = $ObsidianVersion
 	$env:E2E_SPEC = ($Spec -join ',')
+	$env:E2E_KNOWN_BUGS = if ($KnownBugs) { '1' } else { '' }
 	$services = if ($Suite -eq 'all') { 'jest', 'obsidian' } else { , $Suite }
 	foreach ($svc in $services) {
 		$log = Join-Path $results "run-$svc.log"
@@ -97,7 +103,7 @@ try {
 	Write-Host '== E2E passed' -ForegroundColor Green
 }
 finally {
-	Remove-Item Env:OBSIDIAN_VERSION, Env:E2E_SPEC -ErrorAction SilentlyContinue
+	Remove-Item Env:OBSIDIAN_VERSION, Env:E2E_SPEC, Env:E2E_KNOWN_BUGS -ErrorAction SilentlyContinue
 	if (-not $Keep) { docker @compose down --remove-orphans 2>&1 | Out-Null }
 	Pop-Location
 }
