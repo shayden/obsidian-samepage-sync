@@ -131,23 +131,36 @@ function str(value: unknown): string | undefined {
 
 export class SamepageAuth implements RequestAuthorizer {
 	private accessToken: string | null = null;
+	/** The resource the cached access token is for: it must never reach another endpoint. */
+	private accessResource: string | null = null;
 	private accessExpiresAt = 0;
 	private metadata: { resource: string; value: ServerMetadata } | null = null;
 	private pending: PendingLogin | null = null;
 	/** One refresh at a time: the refresh token rotates, so a second concurrent use would fail. */
 	private refreshing: Promise<boolean> | null = null;
-	private status: SamepageAuthStatus;
+	/** The resource whose sign-in Access refused; other endpoints are unaffected. */
+	private needsSignInFor: string | null = null;
+	/** The status last reported through `onStatusChange`. */
+	private reportedStatus: SamepageAuthStatus;
 	private readonly now: () => number;
 	private readonly randomBytes: (n: number) => Uint8Array;
 
 	constructor(private readonly deps: SamepageAuthDeps) {
 		this.now = deps.now ?? (() => Date.now());
 		this.randomBytes = deps.randomBytes ?? ((n) => crypto.getRandomValues(new Uint8Array(n)));
-		this.status = this.load()?.refreshToken ? 'signed-in' : 'signed-out';
+		this.reportedStatus = this.getStatus();
 	}
 
+	/** Derived from the stored state for the current endpoint, so it follows endpoint changes. */
 	getStatus(): SamepageAuthStatus {
-		return this.status;
+		const resource = this.tryResource();
+		if (resource && resource === this.needsSignInFor) return 'needs-sign-in';
+		return this.load()?.refreshToken ? 'signed-in' : 'signed-out';
+	}
+
+	/** The endpoint may have changed: report the status if that changed it. */
+	endpointChanged(): void {
+		this.reportStatus();
 	}
 
 	/** The signed-in account, when the token response named one. */
@@ -174,7 +187,7 @@ export class SamepageAuth implements RequestAuthorizer {
 		// A token Access just refused is useless even if it hasn't expired.
 		this.accessToken = null;
 		if (this.load()?.refreshToken && await this.refresh()) return true;
-		this.setStatus('needs-sign-in');
+		this.markNeedsSignIn(this.tryResource());
 		return false;
 	}
 
@@ -242,7 +255,9 @@ export class SamepageAuth implements RequestAuthorizer {
 		if (response.status !== 200) {
 			throw new Error(`samepage sign-in failed (token exchange HTTP ${response.status})`);
 		}
-		this.acceptTokens(pending.resource, response.json);
+		if (!this.acceptTokens(pending.resource, response.json)) {
+			throw new Error('samepage sign-in returned no access token');
+		}
 	}
 
 	/** Forget the tokens (and revoke the refresh token when Access offers it). */
@@ -251,7 +266,8 @@ export class SamepageAuth implements RequestAuthorizer {
 		this.accessToken = null;
 		this.pending = null;
 		if (stored) this.save({ resource: stored.resource, clientId: stored.clientId });
-		this.setStatus('signed-out');
+		this.needsSignInFor = null;
+		this.reportStatus();
 		if (!stored?.refreshToken || !stored.clientId) return;
 		try {
 			const meta = await this.getMetadata(stored.resource);
@@ -275,6 +291,14 @@ export class SamepageAuth implements RequestAuthorizer {
 		return resourceFor(this.deps.endpoint());
 	}
 
+	private tryResource(): string | null {
+		try {
+			return this.resource();
+		} catch {
+			return null;
+		}
+	}
+
 	/** Whether `url` is on the configured endpoint's origin (the token's audience). */
 	private isOurs(url: string): boolean {
 		try {
@@ -285,7 +309,8 @@ export class SamepageAuth implements RequestAuthorizer {
 	}
 
 	private async currentAccessToken(): Promise<string | null> {
-		if (this.accessToken && this.now() < this.accessExpiresAt - EXPIRY_MARGIN_MS) {
+		if (this.accessToken && this.accessResource === this.tryResource() &&
+			this.now() < this.accessExpiresAt - EXPIRY_MARGIN_MS) {
 			return this.accessToken;
 		}
 		this.accessToken = null;
@@ -320,22 +345,29 @@ export class SamepageAuth implements RequestAuthorizer {
 			// transient 403 or 5xx) may pass, so keep the refresh token for the next try.
 			if (response.status === 400 || response.status === 401) {
 				this.save({ resource: stored.resource, clientId: stored.clientId, account: stored.account });
-				this.setStatus('needs-sign-in');
+				this.markNeedsSignIn(stored.resource);
 			}
 			return false;
 		}
-		this.acceptTokens(stored.resource, response.json);
-		return true;
+		try {
+			if (this.acceptTokens(stored.resource, response.json)) return true;
+		} catch {
+			// Never reject: callers treat a failed refresh as "not signed in".
+		}
+		this.markNeedsSignIn(stored.resource);
+		return false;
 	}
 
-	private acceptTokens(resource: string, body: unknown): void {
-		if (!isRecord(body) || !str(body.access_token)) {
-			throw new Error('samepage sign-in returned no access token');
-		}
+	/**
+	 * Store a token response.
+	 *
+	 * @returns False when the body has no access token. A rotated refresh token
+	 *   in it is still saved, because the old one is already spent.
+	 */
+	private acceptTokens(resource: string, body: unknown): boolean {
+		if (!isRecord(body)) return false;
 		const stored = this.load();
-		const expiresIn = typeof body.expires_in === 'number' && body.expires_in > 0 ? body.expires_in : 900;
-		this.accessToken = str(body.access_token) ?? null;
-		this.accessExpiresAt = this.now() + expiresIn * 1000;
+		const accessToken = str(body.access_token);
 		this.save({
 			resource,
 			clientId: stored?.clientId,
@@ -343,7 +375,14 @@ export class SamepageAuth implements RequestAuthorizer {
 			refreshToken: str(body.refresh_token) ?? stored?.refreshToken,
 			account: str(body.email) ?? stored?.account,
 		});
-		this.setStatus('signed-in');
+		if (!accessToken) return false;
+		const expiresIn = typeof body.expires_in === 'number' && body.expires_in > 0 ? body.expires_in : 900;
+		this.accessToken = accessToken;
+		this.accessResource = resource;
+		this.accessExpiresAt = this.now() + expiresIn * 1000;
+		if (this.needsSignInFor === resource) this.needsSignInFor = null;
+		this.reportStatus();
+		return true;
 	}
 
 	private async ensureClient(resource: string, meta: ServerMetadata): Promise<string> {
@@ -434,9 +473,16 @@ export class SamepageAuth implements RequestAuthorizer {
 		this.deps.secrets.setSecret(SAMEPAGE_AUTH_SECRET_ID, JSON.stringify(state));
 	}
 
-	private setStatus(status: SamepageAuthStatus): void {
-		if (status === this.status) return;
-		this.status = status;
+	private markNeedsSignIn(resource: string | null): void {
+		if (!resource) return;
+		this.needsSignInFor = resource;
+		this.reportStatus();
+	}
+
+	private reportStatus(): void {
+		const status = this.getStatus();
+		if (status === this.reportedStatus) return;
+		this.reportedStatus = status;
 		this.deps.onStatusChange?.(status);
 	}
 }

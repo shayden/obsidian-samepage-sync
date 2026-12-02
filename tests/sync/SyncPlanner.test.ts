@@ -318,6 +318,47 @@ describe('SyncPlanner', () => {
 			]);
 		});
 
+		// B4: a second device joining a notebook that already holds the same notes.
+		describe('first sync with the path on both sides', () => {
+			const realDecide = jest.requireActual<typeof import('../../src/sync/SyncDecisionTable')>(
+				'../../src/sync/SyncDecisionTable').decide;
+
+			beforeEach(() => {
+				mockedDecide.mockImplementation(realDecide);
+				addVaultFile('Welcome.md');
+				s3Provider.listObjects.mockResolvedValue([createRemoteObject({ key: 'vault/Welcome.md' })]);
+				payloadCodec.fingerprint.mockImplementation(async (c) => `sha256:${String(c)}`);
+			});
+
+			it('adopts identical content (fingerprint from metadata)', async () => {
+				mockedReadVaultFile.mockResolvedValue('same');
+				s3Provider.headObject.mockResolvedValue({ etag: 'e', size: 4, lastModified: 1, fingerprint: 'sha256:same' });
+				expect(await planner.buildPlan()).toEqual([expect.objectContaining({ path: 'Welcome.md', action: 'adopt' })]);
+				expect(s3Provider.downloadFileWithMetadata).not.toHaveBeenCalled();
+			});
+
+			it('adopts identical content (no metadata fingerprint: downloads and hashes)', async () => {
+				mockedReadVaultFile.mockResolvedValue('same');
+				s3Provider.headObject.mockResolvedValue({ etag: 'e', size: 4, lastModified: 1 });
+				s3Provider.downloadFileWithMetadata.mockResolvedValue(createDownloadResult({ content: 'same' as never }));
+				expect(await planner.buildPlan()).toEqual([expect.objectContaining({ action: 'adopt' })]);
+			});
+
+			it('conflicts on different content', async () => {
+				mockedReadVaultFile.mockResolvedValue('mine');
+				s3Provider.headObject.mockResolvedValue({ etag: 'e', size: 6, lastModified: 1, fingerprint: 'sha256:theirs' });
+				expect(await planner.buildPlan()).toEqual([
+					expect.objectContaining({ action: 'conflict', conflictMode: 'both' }),
+				]);
+			});
+
+			it('falls back to a conflict when the remote cannot be read', async () => {
+				mockedReadVaultFile.mockResolvedValue('same');
+				s3Provider.headObject.mockRejectedValue(new Error('network'));
+				expect(await planner.buildPlan()).toEqual([expect.objectContaining({ action: 'conflict' })]);
+			});
+		});
+
 		it('filters skip items when local and remote both match the baseline', async () => {
 			addVaultFile('stable.md', '1234567890', 500, 10);
 			s3Provider.listObjects.mockResolvedValue([

@@ -513,6 +513,9 @@ export default class S3SyncBackupPlugin extends Plugin {
 		if (this.encryptionCoordinator) {
 			this.encryptionCoordinator.updateSettings(this.settings);
 		}
+
+		// The sign-in status is per endpoint; this re-renders the Account row if it changed.
+		this.samepage?.settingsChanged();
 	}
 
 	/**
@@ -702,8 +705,11 @@ export default class S3SyncBackupPlugin extends Plugin {
 	 * sync interval, toggling auto-sync, or enabling/disabling backup).
 	 */
 	private restartSyncServices(): void {
+		const pendingChange = this.syncScheduler?.hasPendingChange() ?? false;
 		this.stopSyncServices();
 		this.startSyncServices();
+		// A settings change must not drop an edit still waiting for its debounce.
+		if (pendingChange) this.syncScheduler?.notifyLocalChange();
 
 		this.resumeStartupJobs();
 	}

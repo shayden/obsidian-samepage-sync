@@ -1,6 +1,6 @@
 import { expect } from '@wdio/globals';
 import { listKeys } from '../helpers/facade.js';
-import { itBug, syncStatus, vaultFiles, waitForFirstSync } from '../helpers/obsidian.js';
+import { syncStatus, vaultFiles, waitForFirstSync } from '../helpers/obsidian.js';
 
 // E11 (B4 regression): wdio.conf.mts seeds the notebook with the fixture's
 // notes, byte-identical, before this session starts, as when a second device
@@ -9,7 +9,7 @@ import { itBug, syncStatus, vaultFiles, waitForFirstSync } from '../helpers/obsi
 describe('E11 first sync over identical remote files', () => {
 	before(waitForFirstSync);
 
-	itBug('B4', 'adopts identical files without conflict copies', async () => {
+	it('adopts identical files without conflict copies', async () => {
 		const conflictCopies = (paths: string[]) => paths.filter((p) => /(^|\/)(LOCAL|REMOTE)_/.test(p));
 		expect(conflictCopies(await vaultFiles())).toEqual([]);
 		expect(conflictCopies(await listKeys())).toEqual([]);

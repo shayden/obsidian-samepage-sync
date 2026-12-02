@@ -68,6 +68,8 @@ export class SyncScheduler {
     private syncEngine: SyncEngine;
     private settings: S3SyncBackupSettings;
     private intervalId: number | null = null;
+    /** The period of the running interval, or null when none runs. */
+    private intervalMs: number | null = null;
     private changeTimer: number | null = null;
     private isEnabled = false;
     private isPaused = false;
@@ -133,23 +135,28 @@ export class SyncScheduler {
     }
 
     /**
-     * Replaces the current settings and restarts the scheduler if the
-     * interval duration or enabled state may have changed.
+     * Adopts new settings. Called on every settings save, so it touches only
+     * what changed: the interval restarts only when its period changed, and a
+     * pending sync-on-change survives unless sync-on-change was turned off.
      *
-     * Called by the settings tab's `save` handler.  If sync is currently
-     * running the old interval is stopped and a new one is started with the
-     * updated `syncIntervalMinutes` value.
+     * The settings object is shared and mutated in place, so the running
+     * period is compared with {@link intervalMs}, not with the old settings.
      *
      * @param settings - The new settings object to adopt.
      */
     updateSettings(settings: S3SyncBackupSettings): void {
         this.settings = settings;
+        if (!settings.syncOnChange) this.clearChangeTimer();
+        if (!this.isEnabled) return;
 
-        // Restart scheduler if interval changed
-        if (this.isEnabled && this.settings.autoSyncEnabled) {
+        if (!settings.syncEnabled || !settings.autoSyncEnabled) {
             this.stop();
-            this.start();
+            return;
         }
+        const intervalMs = effectiveSyncIntervalMs(settings);
+        if (intervalMs === this.intervalMs) return;
+        this.stopInterval();
+        this.startInterval(intervalMs);
     }
 
     /**
@@ -167,11 +174,12 @@ export class SyncScheduler {
 
         this.isEnabled = true;
         this.isPaused = false;
+        this.startInterval(effectiveSyncIntervalMs(this.settings));
+    }
 
-        // Calculate interval in milliseconds
-        const intervalMs = effectiveSyncIntervalMs(this.settings);
-
-        // Register interval with plugin for auto-cleanup on unload.
+    /** Register the periodic timer with the plugin, for auto-cleanup on unload. */
+    private startInterval(intervalMs: number): void {
+        this.intervalMs = intervalMs;
         this.intervalId = this.plugin.registerInterval(
             window.setInterval(() => {
                 if (!this.isPaused) {
@@ -181,12 +189,22 @@ export class SyncScheduler {
         );
 
         if (this.settings.debugLogging) {
-            console.debug(`[S3 Sync] Scheduler started: every ${this.settings.syncIntervalMinutes} minutes`);
+            console.debug(`[S3 Sync] Scheduler started: every ${intervalMs / 1000} s`);
         }
     }
 
+    /** Clear the periodic timer only; a pending sync-on-change keeps waiting. */
+    private stopInterval(): void {
+        if (this.intervalId !== null) {
+            window.clearInterval(this.intervalId);
+            this.intervalId = null;
+        }
+        this.intervalMs = null;
+    }
+
     /**
-     * Stops the periodic sync interval and resets the enabled/paused state.
+     * Stops the periodic sync interval, drops a pending sync-on-change, and
+     * resets the enabled/paused state.
      *
      * Safe to call when the scheduler is already stopped.  After this call,
      * `start()` may be called again to restart the scheduler.
@@ -194,10 +212,7 @@ export class SyncScheduler {
     stop(): void {
         if (!this.isEnabled) return;
 
-        if (this.intervalId !== null) {
-            window.clearInterval(this.intervalId);
-            this.intervalId = null;
-        }
+        this.stopInterval();
         this.clearChangeTimer();
 
         this.isEnabled = false;
@@ -242,12 +257,6 @@ export class SyncScheduler {
     }
 
     /**
-     * Returns the current paused state of the scheduler.
-     *
-     * @returns `true` when the scheduler is paused (interval fires but syncs
-     *   are suppressed); `false` otherwise.
-     */
-    /**
      * A local edit happened: sync once the vault has been quiet for
      * {@link SYNC_ON_CHANGE_DEBOUNCE_MS}. Each new edit restarts the wait. A
      * sync still running when the wait ends pushes it back again, so the edit
@@ -274,6 +283,17 @@ export class SyncScheduler {
         }
     }
 
+    /** Whether a local edit is waiting for its sync-on-change debounce. */
+    hasPendingChange(): boolean {
+        return this.changeTimer !== null;
+    }
+
+    /**
+     * Returns the current paused state of the scheduler.
+     *
+     * @returns `true` when the scheduler is paused (interval fires but syncs
+     *   are suppressed); `false` otherwise.
+     */
     getIsPaused(): boolean {
         return this.isPaused;
     }
@@ -340,7 +360,8 @@ export class SyncScheduler {
     /**
      * Returns the approximate time at which the next scheduled sync will fire.
      *
-     * The estimate is computed as `now + syncIntervalMinutes` and is therefore
+     * The estimate is computed as `now + interval` (after the paid-provider
+     * clamp, as the timer uses) and is therefore
      * only accurate immediately after a sync completes (i.e. it does not track
      * elapsed time since the last tick).  Returns `null` when the scheduler is
      * disabled or paused.
@@ -351,7 +372,6 @@ export class SyncScheduler {
     getNextSyncTime(): Date | null {
         if (!this.isEnabled || this.isPaused) return null;
 
-        const intervalMs = this.settings.syncIntervalMinutes * 60 * 1000;
-        return new Date(Date.now() + intervalMs);
+        return new Date(Date.now() + effectiveSyncIntervalMs(this.settings));
     }
 }

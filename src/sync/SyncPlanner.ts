@@ -149,6 +149,10 @@ export class SyncPlanner {
 		for (const ctx of contexts.values()) {
 			const localClass = await this.classifyLocal(ctx);
 			const remoteClass = await this.classifyRemote(ctx);
+			// No baseline yet, but both sides hold the path (a second device joining
+			// a notebook): the classifiers return before hashing, so hash here, or the
+			// decision can't tell identical files from a real conflict.
+			if (!ctx.baseline && ctx.local && ctx.remote) await this.fingerprintBothSides(ctx);
 
 			const input: DecisionInput = {
 				path: ctx.path,
@@ -321,6 +325,22 @@ export class SyncPlanner {
 
 		await this.ensureRemoteFingerprint(ctx);
 		return ctx.remoteFingerprint === ctx.baseline.contentFingerprint ? 'R=' : 'RΔ';
+	}
+
+	/**
+	 * Fingerprints both sides of a path with no baseline. A failure (a read
+	 * error, a vanished object) leaves a fingerprint unset, so the decision
+	 * falls back to a conflict, which keeps both copies.
+	 */
+	private async fingerprintBothSides(ctx: PathContext): Promise<void> {
+		try {
+			await this.computeLocalFingerprint(ctx);
+			await this.ensureRemoteFingerprint(ctx);
+		} catch (error) {
+			if (this.settings.debugLogging) {
+				console.debug(`[S3 Sync] Could not compare ${ctx.path} on first sync:`, error);
+			}
+		}
 	}
 
 	/**

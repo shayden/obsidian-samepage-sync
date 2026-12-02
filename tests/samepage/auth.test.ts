@@ -57,16 +57,18 @@ function setup(endpoint = ENDPOINT) {
 	const statuses: SamepageAuthStatus[] = [];
 	const opened: string[] = [];
 	let counter = 0;
+	let current = endpoint;
 	const auth = new SamepageAuth({
 		http: access.http,
 		secrets,
-		endpoint: () => endpoint,
+		endpoint: () => current,
 		openUrl: (u) => { opened.push(u); },
 		onStatusChange: (s) => { statuses.push(s); },
 		now: () => now,
 		randomBytes: (n) => new Uint8Array(n).fill(++counter),
 	});
-	return { auth, access, secrets, statuses, opened, advance: (ms: number) => { now += ms; } };
+	const setEndpoint = (e: string) => { current = e; auth.endpointChanged(); };
+	return { auth, access, secrets, statuses, opened, setEndpoint, advance: (ms: number) => { now += ms; } };
 }
 
 async function signIn(ctx: ReturnType<typeof setup>) {
@@ -215,6 +217,65 @@ describe('SamepageAuth', () => {
 		expect((await headersFor(ctx.auth)).authorization).toBeUndefined();
 		expect(ctx.auth.getStatus()).toBe('signed-in');
 		expect((await headersFor(ctx.auth)).authorization).toBe('Bearer access-2');
+	});
+
+	// B1: a 200 refresh without an access token must not throw out of authorize.
+	it('asks for sign-in when a refresh returns 200 with no access token', async () => {
+		const ctx = setup();
+		await signIn(ctx);
+		ctx.access.http.mockResolvedValueOnce({ status: 200, text: '', json: { token_type: 'Bearer' } });
+		ctx.advance(900_000);
+		await expect(headersFor(ctx.auth)).resolves.toEqual({ 'content-type': 'text/markdown' });
+		expect(ctx.auth.getStatus()).toBe('needs-sign-in');
+		expect(ctx.statuses).toEqual(['signed-in', 'needs-sign-in']);
+	});
+
+	it('keeps a rotated refresh token even when the access token is missing', async () => {
+		const ctx = setup();
+		await signIn(ctx);
+		ctx.access.http.mockResolvedValueOnce({ status: 200, text: '', json: { refresh_token: 'refresh-rotated' } });
+		ctx.advance(900_000);
+		expect((await headersFor(ctx.auth)).authorization).toBeUndefined();
+		expect(JSON.parse(ctx.secrets.map.get(SAMEPAGE_AUTH_SECRET_ID)!).refreshToken).toBe('refresh-rotated');
+		expect(ctx.auth.getStatus()).toBe('needs-sign-in');
+	});
+
+	it('asks for sign-in when a refresh returns a non-JSON 200', async () => {
+		const ctx = setup();
+		await signIn(ctx);
+		ctx.access.http.mockResolvedValueOnce({ status: 200, text: '<html>', json: null });
+		ctx.advance(900_000);
+		await expect(ctx.auth.onUnauthorized(OBJECT_URL)).resolves.toBe(false);
+		expect(ctx.auth.getStatus()).toBe('needs-sign-in');
+	});
+
+	// B2: the status follows the endpoint instead of a cached value.
+	it('reports the status for the current endpoint after it changes', async () => {
+		const ctx = setup();
+		await signIn(ctx);
+		ctx.setEndpoint('https://other.example');
+		expect(ctx.auth.getStatus()).toBe('signed-out');
+		ctx.setEndpoint(ENDPOINT);
+		expect(ctx.auth.getStatus()).toBe('signed-in');
+		expect(ctx.statuses).toEqual(['signed-in', 'signed-out', 'signed-in']);
+	});
+
+	it('never sends a cached access token to a new endpoint', async () => {
+		const ctx = setup();
+		await signIn(ctx);
+		ctx.setEndpoint('https://other.example');
+		expect(await headersFor(ctx.auth, 'https://other.example/notebook/Page.md')).toEqual({ 'content-type': 'text/markdown' });
+	});
+
+	it('keeps needs-sign-in to the endpoint that was refused', async () => {
+		const ctx = setup();
+		await signIn(ctx);
+		ctx.access.state.refreshStatus = 400;
+		expect(await ctx.auth.onUnauthorized(OBJECT_URL)).toBe(false);
+		ctx.setEndpoint('https://other.example');
+		expect(ctx.auth.getStatus()).toBe('signed-out');
+		ctx.setEndpoint(ENDPOINT);
+		expect(ctx.auth.getStatus()).toBe('needs-sign-in');
 	});
 
 	it('ignores a 401 from another origin', async () => {

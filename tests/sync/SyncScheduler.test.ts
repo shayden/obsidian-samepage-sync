@@ -385,5 +385,73 @@ describe('SyncScheduler', () => {
 			scheduler.pause();
 			expect(scheduler.getNextSyncTime()).toBeNull();
 		});
+
+		// B3: every settings save calls updateSettings; it must not drop a pending edit.
+		it('keeps a pending sync-on-change across a settings save', async () => {
+			const { scheduler, settings, syncEngineMocks } = createSchedulerContext({ syncIntervalMinutes: 30 });
+			scheduler.start();
+			scheduler.notifyLocalChange();
+			settings.debugLogging = true; // the shared object is mutated in place, as the plugin does
+			scheduler.updateSettings(settings);
+
+			jest.advanceTimersByTime(SYNC_ON_CHANGE_DEBOUNCE_MS);
+			await Promise.resolve();
+			expect(syncEngineMocks.sync).toHaveBeenCalledTimes(1);
+			expect(scheduler.hasPendingChange()).toBe(false);
+		});
+
+		it('drops the pending sync-on-change when sync-on-change is turned off', () => {
+			const { scheduler, settings, syncEngineMocks } = createSchedulerContext({ syncIntervalMinutes: 30 });
+			scheduler.start();
+			scheduler.notifyLocalChange();
+			settings.syncOnChange = false;
+			scheduler.updateSettings(settings);
+
+			jest.advanceTimersByTime(SYNC_ON_CHANGE_DEBOUNCE_MS * 2);
+			expect(syncEngineMocks.sync).not.toHaveBeenCalled();
+		});
+
+		it('leaves the interval alone when its period did not change', () => {
+			const { scheduler, settings } = createSchedulerContext({ syncIntervalMinutes: 5 });
+			scheduler.start();
+			settings.debugLogging = true;
+			scheduler.updateSettings(settings);
+
+			expect(setIntervalSpy).toHaveBeenCalledTimes(1);
+			expect(clearIntervalSpy).not.toHaveBeenCalled();
+		});
+
+		it('restarts the interval once when the period changed in place, keeping a pending edit', async () => {
+			const { scheduler, settings, syncEngineMocks } = createSchedulerContext({ syncIntervalMinutes: 5 });
+			scheduler.start();
+			scheduler.notifyLocalChange();
+			settings.syncIntervalMinutes = 10;
+			scheduler.updateSettings(settings);
+
+			expect(setIntervalSpy).toHaveBeenCalledTimes(2);
+			expect(setIntervalSpy).toHaveBeenLastCalledWith(expect.any(Function), 600000);
+			expect(clearIntervalSpy).toHaveBeenCalledTimes(1);
+			jest.advanceTimersByTime(SYNC_ON_CHANGE_DEBOUNCE_MS);
+			await Promise.resolve();
+			expect(syncEngineMocks.sync).toHaveBeenCalledTimes(1);
+		});
+
+		it('stops when auto-sync is turned off while running', () => {
+			const { scheduler, settings } = createSchedulerContext({ syncIntervalMinutes: 5 });
+			scheduler.start();
+			settings.autoSyncEnabled = false;
+			scheduler.updateSettings(settings);
+
+			expect(clearIntervalSpy).toHaveBeenCalledTimes(1);
+			expect(scheduler.getNextSyncTime()).toBeNull();
+		});
+
+		// B5: the estimate uses the same clamp as the timer.
+		it('reports the clamped interval as the next sync time for paid providers', () => {
+			const { scheduler } = createSchedulerContext({ provider: 'custom', syncIntervalMinutes: 0.25 });
+			scheduler.start();
+			expect(setIntervalSpy).toHaveBeenCalledWith(expect.any(Function), 60000);
+			expect(scheduler.getNextSyncTime()?.toISOString()).toBe('2026-01-01T00:01:00.000Z');
+		});
 	});
 });

@@ -71,6 +71,11 @@ export class SamepageSession {
 		return () => { this.listeners.delete(listener); };
 	}
 
+	/** Settings were applied: the endpoint, and so the sign-in status, may have changed. */
+	settingsChanged(): void {
+		this.auth.endpointChanged();
+	}
+
 	getSignInUrl(): string | null {
 		return this.signInUrl;
 	}
