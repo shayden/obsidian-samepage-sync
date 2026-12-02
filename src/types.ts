@@ -37,7 +37,10 @@ export const S3_PROVIDER_NAMES: Record<S3ProviderType, string> = {
 /**
  * Sync interval options in minutes
  */
-export type SyncIntervalMinutes = 1 | 2 | 5 | 10 | 15 | 30;
+export type SyncIntervalMinutes = 0.25 | 1 | 2 | 5 | 10 | 15 | 30;
+
+/** Intervals below this are offered only for samepage (listing our own server is cheap). */
+export const MIN_PAID_SYNC_INTERVAL_MINUTES = 1;
 
 /**
  * Backup interval options
@@ -110,6 +113,8 @@ export interface S3SyncBackupSettings extends S3ConnectionSettings {
 	autoSyncEnabled: boolean;
 	syncIntervalMinutes: SyncIntervalMinutes;
 	syncOnStartup: boolean;
+	/** Sync a few seconds after the last local edit (needs auto-sync). */
+	syncOnChange: boolean;
 
 	// Backup
 	backupEnabled: boolean;
@@ -146,6 +151,7 @@ export const DEFAULT_SETTINGS: S3SyncBackupSettings = {
 	autoSyncEnabled: true,
 	syncIntervalMinutes: 5,
 	syncOnStartup: true,
+	syncOnChange: true,
 
 	backupEnabled: true,
 	backupPrefix: 'backups',

@@ -22,7 +22,23 @@
 
 import { Plugin } from 'obsidian';
 import { SyncEngine } from './SyncEngine';
-import { S3SyncBackupSettings, SyncResult } from '../types';
+import { MIN_PAID_SYNC_INTERVAL_MINUTES, S3SyncBackupSettings, SyncResult } from '../types';
+import { isSamepageProfile } from '../samepage/profile';
+
+/** Quiet time after the last local edit before sync-on-change runs. */
+export const SYNC_ON_CHANGE_DEBOUNCE_MS = 3000;
+
+/**
+ * The periodic sync interval in ms. Sub-minute polling is for samepage only
+ * (listing our own server is cheap); other providers are clamped to a minute
+ * so a setting carried over from the samepage profile can't run up a bill.
+ */
+export function effectiveSyncIntervalMs(settings: S3SyncBackupSettings): number {
+    const minutes = isSamepageProfile(settings)
+        ? settings.syncIntervalMinutes
+        : Math.max(MIN_PAID_SYNC_INTERVAL_MINUTES, settings.syncIntervalMinutes);
+    return minutes * 60 * 1000;
+}
 import type { EncryptionCoordinator } from '../crypto/EncryptionCoordinator';
 
 /**
@@ -52,6 +68,7 @@ export class SyncScheduler {
     private syncEngine: SyncEngine;
     private settings: S3SyncBackupSettings;
     private intervalId: number | null = null;
+    private changeTimer: number | null = null;
     private isEnabled = false;
     private isPaused = false;
 
@@ -152,7 +169,7 @@ export class SyncScheduler {
         this.isPaused = false;
 
         // Calculate interval in milliseconds
-        const intervalMs = this.settings.syncIntervalMinutes * 60 * 1000;
+        const intervalMs = effectiveSyncIntervalMs(this.settings);
 
         // Register interval with plugin for auto-cleanup on unload.
         this.intervalId = this.plugin.registerInterval(
@@ -181,6 +198,7 @@ export class SyncScheduler {
             window.clearInterval(this.intervalId);
             this.intervalId = null;
         }
+        this.clearChangeTimer();
 
         this.isEnabled = false;
         this.isPaused = false;
@@ -229,6 +247,33 @@ export class SyncScheduler {
      * @returns `true` when the scheduler is paused (interval fires but syncs
      *   are suppressed); `false` otherwise.
      */
+    /**
+     * A local edit happened: sync once the vault has been quiet for
+     * {@link SYNC_ON_CHANGE_DEBOUNCE_MS}. Each new edit restarts the wait. A
+     * sync still running when the wait ends pushes it back again, so the edit
+     * is picked up by a fresh pass rather than dropped.
+     */
+    notifyLocalChange(): void {
+        if (!this.isEnabled || this.isPaused || !this.settings.syncOnChange) return;
+        this.clearChangeTimer();
+        this.changeTimer = window.setTimeout(() => {
+            this.changeTimer = null;
+            if (!this.isEnabled || this.isPaused) return;
+            if (this.syncEngine.isInProgress()) {
+                this.notifyLocalChange();
+                return;
+            }
+            void this.triggerSync('change');
+        }, SYNC_ON_CHANGE_DEBOUNCE_MS);
+    }
+
+    private clearChangeTimer(): void {
+        if (this.changeTimer !== null) {
+            window.clearTimeout(this.changeTimer);
+            this.changeTimer = null;
+        }
+    }
+
     getIsPaused(): boolean {
         return this.isPaused;
     }
@@ -251,7 +296,7 @@ export class SyncScheduler {
      *   `null` if the connection is changing, encryption blocks sync, another
      *   sync is in progress, or the engine threw an unhandled error.
      */
-    async triggerSync(trigger: 'manual' | 'scheduled' | 'startup'): Promise<SyncResult | null> {
+    async triggerSync(trigger: 'manual' | 'scheduled' | 'startup' | 'change'): Promise<SyncResult | null> {
         if (this.canStart?.() === false) return null;
         if (this.syncEngine.isInProgress()) {
             if (this.settings.debugLogging) {

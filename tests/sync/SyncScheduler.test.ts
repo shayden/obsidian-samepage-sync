@@ -5,7 +5,7 @@ jest.mock('../../src/sync/SyncEngine', () => ({
 }));
 
 import { Plugin } from 'obsidian';
-import { SyncScheduler } from '../../src/sync/SyncScheduler';
+import { effectiveSyncIntervalMs, SYNC_ON_CHANGE_DEBOUNCE_MS, SyncScheduler } from '../../src/sync/SyncScheduler';
 import { SyncEngine } from '../../src/sync/SyncEngine';
 import { DEFAULT_SETTINGS, S3SyncBackupSettings, SyncResult } from '../../src/types';
 import type { EncryptionCoordinator } from '../../src/crypto/EncryptionCoordinator';
@@ -109,6 +109,67 @@ describe('SyncScheduler', () => {
 		setIntervalSpy = jest.spyOn(globalThis, 'setInterval');
 		clearIntervalSpy = jest.spyOn(globalThis, 'clearInterval');
 		consoleErrorSpy = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+	});
+
+
+	describe('sync on change and samepage polling', () => {
+		it('syncs once after the vault goes quiet, restarting the wait on each edit', async () => {
+			const { scheduler, syncEngineMocks } = createSchedulerContext({ syncIntervalMinutes: 30 });
+			scheduler.start();
+
+			scheduler.notifyLocalChange();
+			jest.advanceTimersByTime(SYNC_ON_CHANGE_DEBOUNCE_MS - 1);
+			scheduler.notifyLocalChange();
+			jest.advanceTimersByTime(SYNC_ON_CHANGE_DEBOUNCE_MS - 1);
+			expect(syncEngineMocks.sync).not.toHaveBeenCalled();
+
+			jest.advanceTimersByTime(1);
+			await Promise.resolve();
+			expect(syncEngineMocks.sync).toHaveBeenCalledTimes(1);
+		});
+
+		it('waits out a running sync instead of dropping the edit', async () => {
+			const { scheduler, syncEngineMocks } = createSchedulerContext({ syncIntervalMinutes: 30 });
+			scheduler.start();
+			syncEngineMocks.isInProgress.mockReturnValue(true);
+
+			scheduler.notifyLocalChange();
+			jest.advanceTimersByTime(SYNC_ON_CHANGE_DEBOUNCE_MS);
+			expect(syncEngineMocks.sync).not.toHaveBeenCalled();
+
+			syncEngineMocks.isInProgress.mockReturnValue(false);
+			jest.advanceTimersByTime(SYNC_ON_CHANGE_DEBOUNCE_MS);
+			await Promise.resolve();
+			expect(syncEngineMocks.sync).toHaveBeenCalledTimes(1);
+		});
+
+		it('does nothing when stopped, paused, or turned off', () => {
+			const off = createSchedulerContext({ syncIntervalMinutes: 30, syncOnChange: false });
+			off.scheduler.start();
+			off.scheduler.notifyLocalChange();
+
+			const paused = createSchedulerContext({ syncIntervalMinutes: 30 });
+			paused.scheduler.start();
+			paused.scheduler.pause();
+			paused.scheduler.notifyLocalChange();
+
+			const stopped = createSchedulerContext({ syncIntervalMinutes: 30 });
+			stopped.scheduler.start();
+			stopped.scheduler.notifyLocalChange();
+			stopped.scheduler.stop();
+
+			const never = createSchedulerContext({ syncIntervalMinutes: 30 });
+			never.scheduler.notifyLocalChange();
+
+			jest.advanceTimersByTime(SYNC_ON_CHANGE_DEBOUNCE_MS * 2);
+			for (const ctx of [off, paused, stopped, never]) expect(ctx.syncEngineMocks.sync).not.toHaveBeenCalled();
+		});
+
+		it('polls every 15 s for samepage but clamps other providers to a minute', () => {
+			expect(effectiveSyncIntervalMs(createSettings({ provider: 'samepage', syncIntervalMinutes: 0.25 }))).toBe(15_000);
+			expect(effectiveSyncIntervalMs(createSettings({ provider: 'r2', syncIntervalMinutes: 0.25 }))).toBe(60_000);
+			expect(effectiveSyncIntervalMs(createSettings({ provider: 'r2', syncIntervalMinutes: 5 }))).toBe(300_000);
+		});
 	});
 
 	afterEach(() => {

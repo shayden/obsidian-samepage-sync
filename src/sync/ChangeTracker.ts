@@ -49,6 +49,8 @@ export class ChangeTracker {
 	private app: App;
 	private dirtyPaths: Set<string> = new Set();
 	private excludePatterns: string[] = [];
+	/** Told about each user change (not sync write-echoes); drives sync-on-change. */
+	private changeListener: ((path: string) => void) | null = null;
 	private isTracking = false;
 
 	private syncingPaths: Set<string> = new Set();
@@ -201,6 +203,20 @@ export class ChangeTracker {
 	}
 
 	/**
+	 * Register a listener for user changes (a path newly marked dirty). Events
+	 * deferred as the executor's own write-echoes never reach it, so a sync
+	 * that downloads files does not schedule another sync.
+	 */
+	setChangeListener(listener: ((path: string) => void) | null): void {
+		this.changeListener = listener;
+	}
+
+	private markDirty(path: string): void {
+		this.dirtyPaths.add(path);
+		this.changeListener?.(path);
+	}
+
+	/**
 	 * Handles create, modify, and delete vault events.
 	 *
 	 * Folders (`TFolder`) are silently ignored because S3 has no native
@@ -224,7 +240,7 @@ export class ChangeTracker {
 			return;
 		}
 
-		this.dirtyPaths.add(file.path);
+		this.markDirty(file.path);
 	}
 
 	/**
@@ -252,7 +268,7 @@ export class ChangeTracker {
 
 		// Mark the old path dirty so the SyncPlanner knows to remove it from S3.
 		if (!excludeOld) {
-			this.dirtyPaths.add(oldPath);
+			this.markDirty(oldPath);
 		}
 
 		// Mark the new path dirty so the SyncPlanner knows to upload the renamed file.
@@ -260,7 +276,7 @@ export class ChangeTracker {
 			if (this.syncingPaths.has(file.path)) {
 				this.deferredDirty.add(file.path);
 			} else {
-				this.dirtyPaths.add(file.path);
+				this.markDirty(file.path);
 			}
 		}
 	}

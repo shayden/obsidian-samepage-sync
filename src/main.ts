@@ -173,6 +173,7 @@ export default class S3SyncBackupPlugin extends Plugin {
 
 		// Sync scheduler
 		this.syncScheduler = new SyncScheduler(this, this.syncEngine, this.settings);
+		this.changeTracker.setChangeListener(() => this.syncScheduler?.notifyLocalChange());
 		this.syncScheduler.setCallbacks({
 			canStart: () => !this.connectionSaveInProgress,
 			onSyncStart: () => {
@@ -318,8 +319,9 @@ export default class S3SyncBackupPlugin extends Plugin {
 	async loadSettings(): Promise<void> {
 		this.secrets = new SecretVault(this.app.secretStorage);
 		const saved = await this.loadData() as Partial<S3SyncBackupSettings> | null;
-		// This fork exists to sync with samepage, so a fresh install starts there.
-		this.settings = Object.assign({}, DEFAULT_SETTINGS, saved ?? { provider: 'samepage' });
+		// This fork exists to sync with samepage, so a fresh install starts there,
+		// polling every 15 s (on top of syncing after edits).
+		this.settings = Object.assign({}, DEFAULT_SETTINGS, saved ?? { provider: 'samepage', syncIntervalMinutes: 0.25 });
 		const pinned = pinSamepageProfile(this.settings);
 
 		try {

@@ -19,6 +19,7 @@ import {
 	type S3ConnectionSettings,
 	S3_PROVIDER_NAMES,
 	SyncIntervalMinutes,
+	MIN_PAID_SYNC_INTERVAL_MINUTES,
 	BackupInterval,
 	BACKUP_INTERVAL_NAMES,
 	RetentionMode,
@@ -37,6 +38,7 @@ import { BackupListModal } from './backup/BackupListModal';
  * only allocated once regardless of how many times the settings tab is rendered.
  */
 const SYNC_INTERVAL_NAMES: Record<SyncIntervalMinutes, string> = {
+	0.25: '15 seconds',
 	1: '1 minute',
 	2: '2 minutes',
 	5: '5 minutes',
@@ -889,14 +891,32 @@ export class S3SyncBackupSettingTab extends PluginSettingTab {
 
 			// Sync interval (only shown if auto-sync enabled)
 			if (this.plugin.settings.autoSyncEnabled) {
-				section.add('Sync interval', 'How often to automatically sync', (setting) => {
-					setting.addDropdown((dropdown) => {
-						for (const [value, name] of Object.entries(SYNC_INTERVAL_NAMES)) {
-							dropdown.addOption(value, name);
-						}
-						dropdown.setValue(String(this.plugin.settings.syncIntervalMinutes));
-						dropdown.onChange(async (value) => {
-							this.plugin.settings.syncIntervalMinutes = parseInt(value) as SyncIntervalMinutes;
+				const samepage = isSamepageProfile(this.plugin.settings);
+				section.add('Sync interval',
+					samepage ? 'How often to check samepage for changes' : 'How often to automatically sync',
+					(setting) => {
+						setting.addDropdown((dropdown) => {
+							// Numeric keys enumerate out of order ("0.25" after the integers), so sort.
+							const options = (Object.keys(SYNC_INTERVAL_NAMES).map(Number) as SyncIntervalMinutes[])
+								.filter((minutes) => samepage || minutes >= MIN_PAID_SYNC_INTERVAL_MINUTES)
+								.sort((a, b) => a - b);
+							for (const minutes of options) {
+								dropdown.addOption(String(minutes), SYNC_INTERVAL_NAMES[minutes]);
+							}
+							dropdown.setValue(String(this.plugin.settings.syncIntervalMinutes));
+							dropdown.onChange(async (value) => {
+								this.plugin.settings.syncIntervalMinutes = Number(value) as SyncIntervalMinutes;
+								await this.plugin.saveSettings();
+								this.plugin.onSettingsChanged();
+							});
+						});
+					});
+
+				section.add('Sync after edits', 'Also sync a few seconds after you stop editing', (setting) => {
+					setting.addToggle((toggle) => {
+						toggle.setValue(this.plugin.settings.syncOnChange);
+						toggle.onChange(async (value) => {
+							this.plugin.settings.syncOnChange = value;
 							await this.plugin.saveSettings();
 							this.plugin.onSettingsChanged();
 						});

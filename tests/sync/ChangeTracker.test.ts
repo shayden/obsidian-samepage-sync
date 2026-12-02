@@ -103,6 +103,23 @@ describe('ChangeTracker', () => {
 		tracker = new ChangeTracker(app);
 	});
 
+	it('tells the change listener about user changes but not sync write-echoes', () => {
+		const listener = jest.fn();
+		tracker.setChangeListener(listener);
+		tracker.startTracking(['ignored/**']);
+
+		emitModify(app, new MockTFile('notes/a.md'));
+		emitRename(app, new MockTFile('notes/b.md'), 'notes/old-b.md');
+		emitModify(app, new MockTFile('ignored/x.md'));
+		tracker.setSyncInProgress(true);
+		tracker.markPathSyncing('notes/downloaded.md');
+		emitModify(app, new MockTFile('notes/downloaded.md'));
+		tracker.setSyncInProgress(false);
+
+		expect(listener.mock.calls.map(([p]) => p as string)).toEqual(['notes/a.md', 'notes/old-b.md', 'notes/b.md']);
+		expect(dirtyPaths(tracker)).toContain('notes/downloaded.md');
+	});
+
 	it('startTracking registers all vault handlers once and applies initial exclusions', () => {
 		tracker.startTracking(['ignored/**']);
 		tracker.startTracking(['other/**']);
