@@ -1,0 +1,8 @@
+*
+!main.js
+!manifest.json
+!styles.css
+!tests/wdio/
+tests/wdio/node_modules
+tests/wdio/test-results
+tests/wdio/.obsidian-cache

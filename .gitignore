@@ -28,3 +28,8 @@ data.json
 .env
 # samepage Sync release assets (scripts/Build-SamepageSync.ps1)
 dist/
+
+# Obsidian E2E rig (tests/wdio)
+test-results/
+.obsidian-cache/
+!tests/wdio/vaults/**/data.json

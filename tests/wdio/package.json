@@ -1,0 +1,29 @@
+{
+	"name": "samepage-sync-wdio",
+	"private": true,
+	"description": "Isolated Obsidian E2E rig (runs only inside tests/wdio/compose.yaml).",
+	"type": "module",
+	"scripts": {
+		"test": "wdio run ./wdio.conf.mts"
+	},
+	"devDependencies": {
+		"@aws-sdk/client-s3": "^3.700.0",
+		"@types/mocha": "^10.0.10",
+		"@wdio/cli": "^10.2.0",
+		"@wdio/globals": "^10.2.0",
+		"@wdio/local-runner": "^10.2.0",
+		"@wdio/mocha-framework": "^10.2.0",
+		"@wdio/spec-reporter": "^10.2.0",
+		"mocha": "^12.0.3",
+		"obsidian-launcher": "^3.5.0",
+		"tsx": "^4.22.4",
+		"typescript": "^5.9.3",
+		"wdio-obsidian-reporter": "^3.5.0",
+		"wdio-obsidian-service": "^3.5.0"
+	},
+	"overrides": {
+		"tar": "^8.0.5",
+		"minimatch": "^11.0.10",
+		"glob": "^14.0.7"
+	}
+}

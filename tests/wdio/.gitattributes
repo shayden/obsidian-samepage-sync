@@ -1,0 +1,2 @@
+# Copied into a Linux container: keep LF regardless of core.autocrlf.
+* text=auto eol=lf

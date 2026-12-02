@@ -1,0 +1,33 @@
+# Isolated E2E rig: the samepage facade plus Obsidian under Xvfb. Nothing here
+# mounts a real vault or Obsidian config. Run via scripts/Test-E2E.ps1.
+name: samepage-sync-e2e
+
+services:
+  facade:
+    image: samepage:e2e # built from ../samepage by Test-E2E.ps1
+    environment:
+      DEV_MODE: "1"
+      S3_ADDR: 0.0.0.0:18081
+      DB_PATH: /tmp/sp.db
+    tmpfs:
+      - /tmp:mode=1777
+
+  obsidian:
+    build:
+      context: ../..
+      dockerfile: tests/wdio/Dockerfile
+    # Shares the facade's network namespace, so the plugin reaches it on
+    # loopback (plain http is allowed there and DEV_MODE needs no sign-in).
+    network_mode: service:facade
+    depends_on: [facade]
+    shm_size: 1gb
+    environment:
+      OBSIDIAN_VERSION: ${OBSIDIAN_VERSION:-earliest}
+    tmpfs:
+      - /home/e2e/.config:uid=10001,gid=10001
+    volumes:
+      - obsidian-cache:/cache
+      - ./test-results:/e2e/test-results
+
+volumes:
+  obsidian-cache:
